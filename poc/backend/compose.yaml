@@ -36,6 +36,23 @@ services:
       DATABASE_URL: postgres://postgres:poc@postgres:5432/fastify
       MOCK_URL: http://mock-slow:4000
       OPENAPI_PATH: /contract/openapi.yaml
+      VALIDATION_MODE: default
+
+  # Même image que fastify, Ajv durci : vérification de la fiche de preuve sécurité.
+  fastify-hardened:
+    <<: *candidate
+    image: poc-backend-fastify
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fastify:
+        condition: service_started
+    ports: ["3004:3000"]
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/fastify_hardened
+      MOCK_URL: http://mock-slow:4000
+      OPENAPI_PATH: /contract/openapi.yaml
+      VALIDATION_MODE: hardened
 
   fastapi:
     <<: *candidate

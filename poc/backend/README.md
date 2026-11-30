@@ -20,7 +20,7 @@ Seul Docker est nécessaire.
 
 ```sh
 cd poc/backend
-docker compose up -d --build   # postgres + mock-slow + les 3 serveurs (ports 3001, 3002, 3003)
+docker compose up -d --build   # postgres + mock-slow + les 3 serveurs (3001, 3002, 3003) + fastify-hardened (3004)
 ./bench/attacks.sh             # question 1  -> bench/results/attacks.md
 ./bench/measure.sh             # questions 2, 4, 5 -> bench/results/measure.md (~4 min)
 docker compose down -v
@@ -41,6 +41,9 @@ Le contrat exige **400** et aucune écriture en base.
 | 5. liste `steps` vide | 400 | 422 | 400 |
 | 6. JSON malformé | 400 | 422 | 400 |
 | 7. corps de 50 Mo | **413 en 5 ms** | 422 en 0,86 s | 400 en 2,5 s |
+
+Vérification sur Fastify durci (`fastify-hardened`) : **400 sur les cas 1 à 6, 413 sur le cas 7**, aucune ligne créée
+([bench/results/attacks.md](bench/results/attacks.md)).
 
 Aucun cas 201 n'a écrit le champ malveillant en base : on l'a vérifié en lisant les lignes créées
 (`is_admin` et `__proto__` absents, `name` enregistré `"123"`). Le problème est ailleurs : **la requête est
@@ -97,18 +100,31 @@ réglage par défaut, mais c'est exactement la charge du worker AREA.
 - **Reproduction.** `./bench/attacks.sh` (aucune donnée réelle, aucun identifiant).
 - **Preuve observée.** Tableau de la question 1 : code HTTP et nombre de lignes en base avant et après chaque requête, dans [bench/results/attacks.md](bench/results/attacks.md).
 - **Protection.** Validation contre le contrat avant le handler (Ajv pour Fastify, kin-openapi pour Go, Pydantic pour FastAPI), limite de taille du corps native chez Fastify, `secure-json-parse` de Fastify pour `__proto__`.
-- **Vérification.** À faire : appliquer les corrections ci-dessous au candidat retenu et relancer `attacks.sh`, qui doit alors afficher 400 partout.
+- **Vérification (candidat retenu : Fastify).** Le service `fastify-hardened` (même image, `VALIDATION_MODE=hardened`, port 3004) est attaqué par le même `attacks.sh` : **400 sur les 6 cas, 413 en 3 ms sur le corps de 50 Mo, aucune ligne créée**. Contrôle inverse : une requête valide donne toujours 201, `GET /workflows/{id}` 200, `?n=10` 200, et `?n=abc` comme un id non-UUID donnent 400.
 - **Limites.** Ces tests ne couvrent que la validation de forme du corps. Ils ne couvrent pas l'authentification, les droits d'accès, les références `{{ … }}` entre nœuds ni le contenu des paramètres des services.
 
-## Corrections identifiées (pas encore appliquées ni vérifiées)
+## Corrections
+
+**Fastify (appliquée et vérifiée, [fastify/src/server.ts](fastify/src/server.ts), `hardenedValidator`).** Un compilateur Ajv par partie de la requête :
+- **corps JSON** : `coerceTypes: false`, `removeAdditional: false`. Un mauvais type ou un champ en trop donne 400 ;
+- **paramètres d'URL** (query, path) : conversion de type gardée, parce qu'ils arrivent toujours en texte.
+
+La première version désactivait la conversion partout, via l'option globale `ajv.customOptions`. Le contrôle inverse l'a fait échouer : `GET /fanout?n=10` répondait 400 (« querystring/n must be integer »). D'où la séparation corps / URL.
+
+Les autres candidats (identifiées, non appliquées puisqu'ils ne sont pas retenus) :
 
 | Candidat | Défaut observé | Correction |
 |---|---|---|
-| fastify | conversion de type, suppression silencieuse | `Fastify({ ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } })` |
 | fastapi | champs ignorés, 422, pas de limite de corps, pool httpx | `model_config = ConfigDict(extra="forbid", strict=True)`, handler 422 vers 400, middleware de taille, `httpx.Limits(max_connections=None)` |
 | go-chi | corps lu sans limite | `http.MaxBytesReader` dans le middleware |
 
-## Lecture provisoire
+## Décision (30/11/2026)
+
+**Fastify retenu**, avec la validation durcie ci-dessus. Il est le plus compact, valide directement depuis le
+contrat, coupe nativement les gros corps et bloque `__proto__`, et partage TypeScript avec le client web. Son défaut
+mesuré (Ajv qui corrige en silence) se règle en quelques lignes, et la correction est vérifiée.
+
+## Lecture avant décision
 
 - **go-chi** gagne sur les chiffres bruts (image, RAM, démarrage, fan-out) et sur la stricte application du contrat, mais demande 3 fois plus de code pour la même chose.
 - **fastify** est le plus compact, valide depuis le contrat et a les meilleures protections natives (taille, `__proto__`). Il faut durcir la configuration d'Ajv. C'est le seul qui partage son langage (TypeScript) avec le client web.

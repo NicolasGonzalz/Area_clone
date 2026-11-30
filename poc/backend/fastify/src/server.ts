@@ -1,4 +1,6 @@
 import Fastify from "fastify";
+import { Ajv } from "ajv";
+import ajvFormats from "ajv-formats";
 import pg from "pg";
 import { parse } from "yaml";
 import { readFileSync } from "node:fs";
@@ -16,12 +18,36 @@ const pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL") });
 const mockUrl = requireEnv("MOCK_URL");
 const spec = parse(readFileSync(requireEnv("OPENAPI_PATH"), "utf8"));
 
-const app = Fastify();
-
-// Les schémas du contrat deviennent les schémas de validation : une seule source de vérité.
-for (const [name, schema] of Object.entries(spec.components.schemas)) {
+// Les schémas du contrat (components.schemas), avec les $ref réécrits pour Ajv : une seule source de vérité.
+const contractSchemas = Object.entries(spec.components.schemas).map(([name, schema]) => {
   const json = JSON.stringify(schema).replace(/"#\/components\/schemas\/(\w+)"/g, '"$1#"');
-  app.addSchema({ $id: name, ...JSON.parse(json) });
+  return { $id: name, ...JSON.parse(json) };
+});
+
+// "default" = réglages d'usine de Fastify (mesurés dans le benchmark) ;
+// "hardened" = vérification de la fiche sécurité, voir hardenedValidator.
+const validationMode = requireEnv("VALIDATION_MODE");
+if (validationMode !== "default" && validationMode !== "hardened") {
+  throw new Error(`VALIDATION_MODE invalide : ${validationMode}`);
+}
+
+const app = Fastify();
+for (const schema of contractSchemas) app.addSchema(schema);
+if (validationMode === "hardened") app.setValidatorCompiler(hardenedValidator());
+
+// Corps JSON : aucune conversion de type, aucun champ supprimé en silence -> rejet.
+// Paramètres d'URL (query, path) : toujours du texte, donc conversion vers le type du contrat.
+function hardenedValidator() {
+  function build(coerceTypes: boolean): Ajv {
+    const ajv = new Ajv({ coerceTypes, removeAdditional: false, allErrors: false });
+    ajvFormats.default(ajv);
+    for (const schema of contractSchemas) ajv.addSchema(schema);
+    return ajv;
+  }
+  const bodyAjv = build(false);
+  const urlAjv = build(true);
+  return ({ schema, httpPart }: { schema: object; httpPart?: string }) =>
+    (httpPart === "body" ? bodyAjv : urlAjv).compile(schema);
 }
 
 // Paramètres path/query d'une opération du contrat, sous forme de JSON Schema objet.

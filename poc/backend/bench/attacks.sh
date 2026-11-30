@@ -5,9 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-declare -A PORT=([fastify]=3001 [fastapi]=3002 [go-chi]=3003)
-declare -A DB=([fastify]=fastify [fastapi]=fastapi [go-chi]=gochi)
-CANDIDATES=(fastify fastapi go-chi)
+declare -A PORT=([fastify]=3001 [fastapi]=3002 [go-chi]=3003 [fastify-hardened]=3004)
+declare -A DB=([fastify]=fastify [fastapi]=fastapi [go-chi]=gochi [fastify-hardened]=fastify_hardened)
+CANDIDATES=(fastify fastapi go-chi fastify-hardened)
 
 NODE='{"service":"gmail","action":"new_mail"}'
 STEP='{"service":"discord","action":"post"}'
@@ -51,8 +51,8 @@ mkdir -p bench/results
 {
   echo "Attendu par le contrat : **400** et aucune ligne créée en base. Exécuté le $(date -Iseconds)."
   echo
-  echo "| Cas | fastify | fastapi | go-chi |"
-  echo "|---|---|---|---|"
+  echo "| Cas | fastify | fastapi | go-chi | fastify-hardened |"
+  echo "|---|---|---|---|---|"
   BODY=$(mktemp)
   for name in "${CASE_ORDER[@]}"; do
     printf '%s' "${CASES[$name]}" > "$BODY"
