@@ -9,7 +9,7 @@ Les critères d'acceptation de chaque feature sont ceux de `sujet/area-additiona
 
 | Feature | Diff. | Responsable |
 |---|---|---|
-| ENG-RETRY : retries et idempotence | 2 | Daniellow |
+| ENG-RETRY : retries et idempotence | 2 | Daniel |
 | SEC-CRYPTO : chiffrement au repos | 2 | Marin |
 | SEC-AUTH : durcissement de l'authentification | 2 | Nicolas |
 | ENG-TEMPLATES : templates partageables | 3 | Evans |

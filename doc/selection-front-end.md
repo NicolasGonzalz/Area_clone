@@ -5,8 +5,71 @@ le contrat `openapi.yaml`. Ils n'échangent rien entre eux.
 
 ## Web
 
-> À compléter par le responsable web (comparatif React / Vue / Svelte, critères, PoC, choix).
-> Résumé actuel dans [benchmark.md](benchmark.md) : React 19 + Vite + React Aria + react-i18next.
+### Besoin
+
+Ce que le sujet exige du client web :
+
+- il contient le **builder** de workflows, seul endroit où l'on construit et édite les workflows et le mapping `{{ … }}` ;
+- **WCAG AA** (rapport d'audit commité) et **deux langues** sur tout le flux principal, aucune chaîne en dur ;
+- catalogue construit depuis l'endpoint de découverte, appels typés depuis `openapi.yaml` ;
+- pas de framework full-stack (Next.js, Nuxt), déconseillés par le sujet.
+
+### Candidats
+
+| Candidat | Versions testées | i18n |
+|---|---|---|
+| React + Vite | React 19.3, Vite 8.4 | react-i18next |
+| Vue 3 + Vite | Vue 3.5, Vite 8.4 | vue-i18n |
+| Svelte 5 + Vite | Svelte 5.59, Vite 8.4 | svelte-i18n |
+
+Angular est écarté sans être codé : c'est un framework complet (DI, RxJS, CLI propre), dont nous n'utiliserions
+qu'une petite partie pour une seule application de builder, avec la courbe d'apprentissage la plus raide des quatre.
+
+### Preuve pratique
+
+PoC dans [poc/frontend/](../poc/frontend/). Le même écran dans les trois frameworks : une liste de workflows dont
+un nom piégé `<img src=x onerror=…>`, un formulaire avec message d'erreur accessible et un sélecteur de langue
+fr/en. Les mêmes tests Playwright + axe tournent sur les trois. Relance : `./bench/e2e.sh` puis
+`./bench/measure.sh`, seul Docker est nécessaire.
+
+| Critère | React | Vue | Svelte |
+|---|---|---|---|
+| **Sécurité : XSS par interpolation normale** | bloqué | bloqué | bloqué |
+| **Sécurité : contrôle négatif** (l'échappatoire HTML brut exécute bien le script, le test sait le voir) | détecté | détecté | détecté |
+| **Sécurité : lint qui interdit l'échappatoire**, exécuté | `react/no-danger` | `vue/no-v-html` | `svelte/no-at-html-tags` |
+| **Sécurité : npm audit HIGH / CRITICAL** | 0 / 0 | 0 / 0 | 0 / 0 |
+| Paquets installés (total / prod) | 228 / 6 | 129 / 29 | 166 / 52 |
+| Accessibilité : violations axe WCAG AA (fr, en, message d'erreur) | 0 | 0 | 0 |
+| Accessibilité : parcours au clavier seul | réussi | réussi | réussi |
+| JavaScript servi (gzip) | 86 Ko | 47 Ko | 35 Ko |
+| Lignes de code | 94 | 81 | 83 |
+
+Mesuré le 29/11/2026. Le détail et les fiches de preuve sécurité sont dans le
+[README du PoC](../poc/frontend/README.md).
+
+Lecture : sur la sécurité XSS et l'accessibilité de base, **les trois sont à égalité**. Seul le poids du JavaScript
+les sépare, et il compte peu pour un builder utilisé sur ordinateur. Le PoC ne départage donc pas, et le choix se
+joue sur le critère suivant.
+
+### Choix
+
+**React 19 + Vite**, avec React Aria pour les composants accessibles, react-i18next et des types générés depuis
+`openapi.yaml` (openapi-typescript).
+
+Le critère décisif est le builder. Il demande des composants interactifs complexes (listes réordonnables, menus,
+choix de branche) qui doivent rester conformes WCAG AA. React Aria (Adobe) fournit ces composants déjà testés
+avec les lecteurs d'écran. Nous ne connaissons pas d'équivalent aussi complet pour Vue ou Svelte. **Cet argument
+n'est pas encore mesuré** : le PoC risque n° 5 (builder accessible, passé à axe et au clavier seul) doit le confirmer.
+
+Ce qu'on accepte en échange : le bundle le plus lourd des trois (86 Ko gzip contre 35 Ko pour Svelte). Le XSS n'est
+pas un critère de choix entre les trois, mais il nous oblige à activer `react/no-danger` en CI.
+
+### Ce qui changerait le choix
+
+| Si | Alors |
+|---|---|
+| Le PoC n° 5 montre que React Aria n'apporte rien au builder | Vue 3 redevient un candidat équivalent, plus léger |
+| Le client web devait tourner sur des mobiles lents | Svelte, pour le poids du bundle |
 
 ## Mobile
 
