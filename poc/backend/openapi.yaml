@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: AREA back-end PoC
+  version: 0.1.0
+  description: >
+    Contrat commun aux trois candidats (Fastify, FastAPI, Go + chi).
+    Écrit avant le code : chaque implémentation doit le respecter.
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: Serveur prêt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+  /workflows:
+    post:
+      operationId: createWorkflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowCreate"
+      responses:
+        "201":
+          description: Workflow enregistré
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        "400":
+          description: Corps invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /workflows/{id}:
+    get:
+      operationId: getWorkflow
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Workflow trouvé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        "404":
+          description: Workflow inconnu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /fanout:
+    get:
+      operationId: fanout
+      description: >
+        Lance n appels HTTP sortants simultanés vers le service lent (MOCK_URL)
+        et renvoie la durée totale. Imite le worker qui poll les services.
+      parameters:
+        - name: n
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        "200":
+          description: Appels terminés
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [n, ms]
+                properties:
+                  n:
+                    type: integer
+                  ms:
+                    type: integer
+components:
+  schemas:
+    Node:
+      type: object
+      additionalProperties: false
+      required: [service, action]
+      properties:
+        service:
+          type: string
+          minLength: 1
+          maxLength: 50
+        action:
+          type: string
+          minLength: 1
+          maxLength: 50
+    WorkflowCreate:
+      type: object
+      additionalProperties: false
+      required: [name, trigger, steps]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        trigger:
+          $ref: "#/components/schemas/Node"
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Node"
+    Workflow:
+      type: object
+      required: [id, name, trigger, steps]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        trigger:
+          $ref: "#/components/schemas/Node"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

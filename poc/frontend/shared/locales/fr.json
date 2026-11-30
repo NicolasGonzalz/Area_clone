@@ -1,0 +1,8 @@
+{
+  "title": "Mes workflows",
+  "language": "Langue",
+  "nameLabel": "Nom du workflow",
+  "add": "Ajouter",
+  "nameRequired": "Le nom est obligatoire.",
+  "listTitle": "Workflows existants"
+}

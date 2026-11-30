@@ -1,0 +1,74 @@
+name: poc-backend
+
+x-candidate: &candidate
+  depends_on:
+    postgres:
+      condition: service_healthy
+  volumes:
+    - ./openapi.yaml:/contract/openapi.yaml:ro
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: poc
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 1s
+      retries: 30
+
+  mock-slow:
+    image: node:22-alpine
+    command: ["node", "/app/server.mjs"]
+    environment:
+      DELAY_MS: "200"
+    volumes:
+      - ./mock-slow/server.mjs:/app/server.mjs:ro
+
+  fastify:
+    <<: *candidate
+    build: ./fastify
+    image: poc-backend-fastify
+    ports: ["3001:3000"]
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/fastify
+      MOCK_URL: http://mock-slow:4000
+      OPENAPI_PATH: /contract/openapi.yaml
+      VALIDATION_MODE: default
+
+  # Même image que fastify, Ajv durci : vérification de la fiche de preuve sécurité.
+  fastify-hardened:
+    <<: *candidate
+    image: poc-backend-fastify
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fastify:
+        condition: service_started
+    ports: ["3004:3000"]
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/fastify_hardened
+      MOCK_URL: http://mock-slow:4000
+      OPENAPI_PATH: /contract/openapi.yaml
+      VALIDATION_MODE: hardened
+
+  fastapi:
+    <<: *candidate
+    build: ./fastapi
+    image: poc-backend-fastapi
+    ports: ["3002:3000"]
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/fastapi
+      MOCK_URL: http://mock-slow:4000
+
+  go-chi:
+    <<: *candidate
+    build: ./go-chi
+    image: poc-backend-go-chi
+    ports: ["3003:3000"]
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/gochi
+      MOCK_URL: http://mock-slow:4000
+      OPENAPI_PATH: /contract/openapi.yaml
