@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">AREA PoC</string>
+    <string name="server_label">Server address</string>
+    <string name="check_button">Test connection</string>
+    <string name="status_idle">Not tested yet</string>
+    <string name="status_loading">Connecting…</string>
+    <string name="status_ok">Server reachable (HTTP %1$d)</string>
+    <string name="status_error">Error: %1$s</string>
+</resources>
