@@ -1,0 +1,30 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model jobs {
+  id              Int    @id @default(autoincrement())
+  status          String
+  processed_count Int    @default(0)
+
+  @@index([status, id], map: "jobs_status_id")
+}
+
+model trigger_events {
+  id          BigInt @id @default(autoincrement())
+  workflow_id Int
+  external_id String
+
+  @@unique([workflow_id, external_id])
+}
+
+model runs {
+  id          BigInt @id @default(autoincrement())
+  workflow_id Int
+  external_id String
+}

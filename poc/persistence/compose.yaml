@@ -1,0 +1,62 @@
+name: poc-persistence
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: poc
+      POSTGRES_DB: poc
+    volumes:
+      - ./db/postgres.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "poc"]
+      interval: 1s
+      retries: 60
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: poc
+      MYSQL_DATABASE: poc
+    volumes:
+      - ./db/mysql.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      # 127.0.0.1 : le serveur temporaire de l'init n'écoute pas en TCP, on attend le vrai.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ppoc"]
+      interval: 1s
+      retries: 120
+
+  # Instance seule, comme un `docker run mongo` par défaut (pas de replica set).
+  mongo:
+    image: mongo:8.0
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 1s
+      retries: 60
+
+  bench:
+    build: ./bench
+    depends_on:
+      postgres: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    environment:
+      POSTGRES_URL: postgres://postgres:poc@postgres:5432/poc
+      MYSQL_URL: mysql://root:poc@mysql:3306/poc
+      MONGO_URL: mongodb://mongo:27017
+
+  drizzle:
+    build: { context: ./orm, dockerfile: drizzle/Dockerfile }
+    image: poc-persistence-drizzle
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/poc
+
+  prisma:
+    build: { context: ./orm, dockerfile: prisma/Dockerfile }
+    image: poc-persistence-prisma
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://postgres:poc@postgres:5432/poc

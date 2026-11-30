@@ -1,0 +1,19 @@
+{
+  "name": "poc-persistence-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "start": "node --experimental-strip-types --no-warnings src/run.ts"
+  },
+  "dependencies": {
+    "mongodb": "^7.0.0",
+    "mysql2": "^3.24.0",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "typescript": "^5.9.0"
+  }
+}

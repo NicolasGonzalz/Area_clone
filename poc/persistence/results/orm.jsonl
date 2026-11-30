@@ -1,0 +1,2 @@
+{"orm":"Drizzle","jobsOnce":2000,"jobsSeveral":0,"queueMs":2047,"runs":500,"expectedRuns":500,"dedupMs":1608}
+{"orm":"Prisma","jobsOnce":2000,"jobsSeveral":0,"queueMs":4599,"runs":500,"expectedRuns":500,"dedupMs":4538}
