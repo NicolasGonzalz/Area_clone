@@ -12,7 +12,7 @@ Deux langages en tout : TypeScript pour le serveur et le web, Kotlin pour le mob
 | Auth | openid-client (OIDC + OAuth2), argon2id | Bibliothèque certifiée OpenID, un seul outil pour les deux flux | Keycloak auto-hébergé : un service lourd de plus |
 | Web | React 19 + Vite + React Aria + react-i18next + TanStack Query + React Router | Écosystème d'accessibilité le plus solide pour WCAG AA | Vue 3, Svelte (à égalité sur XSS et axe dans le PoC ; moins de composants accessibles, argument à confirmer par le PoC n° 5), Next.js (full-stack déconseillé) |
 | Mobile | Kotlin + Jetpack Compose, Retrofit généré, AppAuth-Android | Natif comme demandé, TalkBack géré, client suivant le même contrat | Flutter, React Native (pas natifs au sens de l'encadrement) |
-| Tests | Vitest, Postgres réel en CI, validation des réponses contre openapi.yaml, Playwright + axe, tests Compose | Couvrent l'unitaire, le fonctionnel, le contrat et l'accessibilité | — |
+| Tests | Vitest, Postgres réel en CI, validation des réponses contre openapi.yaml, Playwright + axe, tests Compose | Couvrent l'unitaire, le fonctionnel, le contrat et l'accessibilité | - |
 | Livraison | Docker Compose, GitHub Actions, images sur GHCR | Une CI visible sur chaque PR, déploiement automatique sur main | GitLab CI |
 | Gestion de projet | Kanban sur GitHub Projects, sprints d'une semaine, revue de PR obligatoire | Les jalons sont fixés par le sujet, c'est le flux qui compte | Scrum strict, Jira |
 

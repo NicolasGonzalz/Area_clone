@@ -89,7 +89,7 @@ async function main(): Promise<void> {
   ];
   const header = `| | ${stores.map((s) => s.name).join(" | ")} |\n|---|${stores.map(() => "---").join("|")}|`;
 
-  console.log(`Exécuté le ${new Date().toISOString()} — ${WORKERS} workers concurrents, chacun avec sa connexion.\n`);
+  console.log(`Exécuté le ${new Date().toISOString()} - ${WORKERS} workers concurrents, chacun avec sa connexion.\n`);
 
   console.log(`### File d'attente : ${JOBS} jobs, ${WORKERS} workers\n`);
   console.log("Attendu : chaque job traité exactement 1 fois.\n");
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     for (const store of stores) {
       const { ms, conflicts } = await drainQueue(store, mode);
       const { once, several, never } = await store.jobCounts();
-      cells.push(`${once} × 1, **${several} × ≥2**, ${never} × 0 — ${ms} ms, ${conflicts} conflits rejoués`);
+      cells.push(`${once} × 1, **${several} × ≥2**, ${never} × 0 - ${ms} ms, ${conflicts} conflits rejoués`);
     }
     console.log(`| ${MODE_LABEL[mode]} | ${cells.join(" | ")} |`);
   }
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
     for (const store of stores) {
       const { ms, conflicts } = await pollOverlapping(store, mode);
       const { occurrences, runs } = await store.runCounts(mode);
-      cells.push(`${runs} runs pour ${occurrences} occurrences (**${runs - occurrences} en double**) — ${ms} ms, ${conflicts} conflits rejoués`);
+      cells.push(`${runs} runs pour ${occurrences} occurrences (**${runs - occurrences} en double**) - ${ms} ms, ${conflicts} conflits rejoués`);
     }
     console.log(`| ${MODE_LABEL[mode]} | ${cells.join(" | ")} |`);
   }
