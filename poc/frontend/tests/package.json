@@ -1,0 +1,9 @@
+{
+  "name": "poc-frontend-e2e",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1"
+  }
+}

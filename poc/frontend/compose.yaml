@@ -1,0 +1,28 @@
+name: poc-frontend
+
+services:
+  react:
+    build: { context: ., dockerfile: react/Dockerfile }
+    image: poc-frontend-react
+    ports: ["5101:80"]
+
+  vue:
+    build: { context: ., dockerfile: vue/Dockerfile }
+    image: poc-frontend-vue
+    ports: ["5102:80"]
+
+  svelte:
+    build: { context: ., dockerfile: svelte/Dockerfile }
+    image: poc-frontend-svelte
+    ports: ["5103:80"]
+
+  # Lancé uniquement par bench/e2e.sh (profil e2e).
+  e2e:
+    profiles: ["e2e"]
+    build: ./tests
+    image: poc-frontend-e2e
+    depends_on: [react, vue, svelte]
+    environment:
+      APPS: react=http://react,vue=http://vue,svelte=http://svelte
+    volumes:
+      - ./bench/results:/results
