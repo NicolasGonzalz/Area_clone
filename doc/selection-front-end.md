@@ -59,7 +59,8 @@ joue sur le critère suivant.
 Le critère décisif est le builder. Il demande des composants interactifs complexes (listes réordonnables, menus,
 choix de branche) qui doivent rester conformes WCAG AA. React Aria (Adobe) fournit ces composants déjà testés
 avec les lecteurs d'écran. Nous ne connaissons pas d'équivalent aussi complet pour Vue ou Svelte. **Cet argument
-n'est pas encore mesuré** : le PoC risque n° 5 (builder accessible, passé à axe et au clavier seul) doit le confirmer.
+n'est pas encore mesuré** : le PoC du builder accessible (maquettes passées à axe et au clavier seul, question d'Evans dans
+[questions-architecture.md](questions-architecture.md)) doit le confirmer.
 
 Ce qu'on accepte en échange : le bundle le plus lourd des trois (86 Ko gzip contre 35 Ko pour Svelte). Le XSS n'est
 pas un critère de choix entre les trois, mais il nous oblige à activer `react/no-danger` en CI.
@@ -68,7 +69,7 @@ pas un critère de choix entre les trois, mais il nous oblige à activer `react/
 
 | Si | Alors |
 |---|---|
-| Le PoC n° 5 montre que React Aria n'apporte rien au builder | Vue 3 redevient un candidat équivalent, plus léger |
+| Le PoC du builder accessible montre que React Aria n'apporte rien au builder | Vue 3 redevient un candidat équivalent, plus léger |
 | Le client web devait tourner sur des mobiles lents | Svelte, pour le poids du bundle |
 
 ## Mobile
