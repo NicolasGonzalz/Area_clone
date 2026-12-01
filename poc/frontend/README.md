@@ -90,7 +90,7 @@ sont sur ESLint 10.
 | Clavier seul : Tab jusqu'au champ, saisie, Entrée, l'élément apparaît dans la liste | OK | OK | OK |
 
 Ici aussi, le contrôle négatif montre que « 0 violation » vient de l'écran et non d'un axe qui ne verrait rien.
-**À égalité** sur cet écran simple. Le vrai test d'accessibilité sera le builder (PoC risque n° 5), où les
+**À égalité** sur cet écran simple. Le vrai test d'accessibilité sera le builder (PoC du builder accessible, question d'Evans dans [doc/questions-architecture.md](../../doc/questions-architecture.md)), où les
 bibliothèques de composants accessibles (React Aria côté React) feront la différence.
 
 ### 4. Coût
@@ -121,4 +121,4 @@ pour un builder utilisé sur ordinateur.
 - **Svelte** et **Vue** servent nettement moins de JS. En revanche, Svelte tire le plus de paquets en prod (dont 2 alertes moderate via svelte-i18n).
 - **React** est le plus lourd à servir et bloqué sur ESLint 9 par son plugin, mais c'est l'écosystème où existent les composants accessibles prévus pour le builder (React Aria). Ce PoC ne l'a pas encore mesuré.
 
-Le choix devrait se jouer sur le builder accessible (PoC risque n° 5) et sur les compétences du groupe, que ce PoC ne mesure pas.
+Le choix devrait se jouer sur le builder accessible (PoC à venir) et sur les compétences du groupe, que ce PoC ne mesure pas.
