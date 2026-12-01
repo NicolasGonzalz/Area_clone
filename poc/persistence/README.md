@@ -101,7 +101,7 @@ exécutées par le même scénario ([orm/scenario.mts](orm/scenario.mts)) :
 | Étape de génération de code | non | oui (`prisma generate`) |
 
 Ce qu'on en tire :
-- **Prisma 7 n'a plus de moteur natif séparé** : on a compté 0 fichier `.node`. L'argument « moteur séparé, plus opaque » du document d'architecture est donc **dépassé**, et à corriger.
+- **Prisma 7 n'a plus de moteur natif séparé** : on a compté 0 fichier `.node`. L'argument « moteur séparé, plus opaque », souvent avancé contre Prisma, est donc **dépassé** en version 7.
 - En revanche, `@prisma/client` déclare `prisma` en dépendance *peer optionnelle*, et `npm explain prisma` montre qu'elle garde la CLI (Prisma Studio, PGlite en WebAssembly…) dans l'image de production. Une image allégée demanderait un build multi-étapes (non fait ici).
 
 ## Fiches de preuve sécurité (format `sujet/area-security_evidence.pdf`)
@@ -120,7 +120,7 @@ Ce qu'on en tire :
 - **Preuve observée.** Contrôle naïf : 1 998 jobs traités plusieurs fois et 6 runs en double sur PostgreSQL.
 - **Protection.** `FOR UPDATE SKIP LOCKED` et `UNIQUE` + `ON CONFLICT DO NOTHING`, dans une transaction.
 - **Vérification.** 0 job traité plusieurs fois, 0 run en double.
-- **Limites.** Les workers sont des connexions concurrentes dans un seul processus, et aucun worker n'est tué en plein traitement : c'est le PoC risque n° 3.
+- **Limites.** Les workers sont des connexions concurrentes dans un seul processus, et aucun worker n'est tué en plein traitement : c'est l'objet du PoC « worker tué en plein run » (question de Daniel dans [doc/questions-architecture.md](../../doc/questions-architecture.md)).
 
 ## Non mesuré
 
