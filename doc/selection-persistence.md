@@ -7,7 +7,7 @@ d'attente** : la table `runs` est à la fois la file du worker et l'historique (
 
 Ce que le sujet et notre architecture demandent à la persistance :
 
-- **une occurrence = exactement une exécution** (slides) : une occurrence vue par plusieurs polls ne crée qu'un seul run ;
+- **une occurrence = exactement une exécution** (le sujet, section Hooks, interdit de traiter la même occurrence comme un nouvel événement) : une occurrence vue par plusieurs polls ne crée qu'un seul run ;
 - **chaque run pris par un seul worker**, même avec plusieurs workers en parallèle ;
 - **une transaction** qui couvre le curseur du hook, l'événement et le run : tout ou rien, même si le worker est tué ;
 - **résister aux injections** venant des corps de requête ;
@@ -85,7 +85,7 @@ Ce qu'on accepte en échange :
 | Si | Alors |
 |---|---|
 | L'équipe maîtrise déjà MySQL | MySQL est viable, à condition de passer la file en READ COMMITTED et de remplacer `RETURNING` par `INSERT IGNORE` + nombre de lignes |
-| Le PoC risque n° 3 (worker tué en plein poll) montre un run perdu ou doublé | Revoir la transaction curseur + événement + run avant tout changement de base |
+| Le PoC « worker tué en plein run » (question de Daniel, voir [questions-architecture.md](questions-architecture.md)) montre un run perdu ou doublé | Revoir la transaction curseur + événement + run avant tout changement de base |
 | ENG-ASYNC entre dans la sélection | Évaluer pg-boss au-dessus de PostgreSQL, sans changer de base |
 
 ## Non mesuré
