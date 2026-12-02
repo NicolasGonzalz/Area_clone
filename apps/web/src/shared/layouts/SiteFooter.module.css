@@ -1,0 +1,26 @@
+.footer {
+  margin-top: var(--space-12);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-block;
+  padding: var(--space-1) 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+}
+
+.link[data-hovered] {
+  color: var(--color-text);
+}

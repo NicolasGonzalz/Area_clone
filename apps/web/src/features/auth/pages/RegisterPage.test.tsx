@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import axe from 'axe-core'
+import { renderRoute } from '../../../test/renderRoute'
+import { server } from '../../../test/server'
+
+const registerUrl = '*/api/v1/auth/register'
+
+type FillOptions = { password?: string; confirm?: string; acceptTerms?: boolean }
+
+async function fillForm({ password = 'a-long-password', confirm, acceptTerms = true }: FillOptions = {}) {
+  const user = userEvent.setup()
+  await user.type(screen.getByRole('textbox', { name: "Nom d'utilisateur" }), 'lea.martin')
+  await user.type(screen.getByRole('textbox', { name: 'Adresse email' }), 'lea@example.com')
+  await user.type(screen.getByLabelText('Mot de passe'), password)
+  await user.type(screen.getByLabelText('Confirme le mot de passe'), confirm ?? password)
+  if (acceptTerms) await user.click(screen.getByRole('checkbox', { name: /J'accepte les conditions/ }))
+  await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
+}
+
+describe('RegisterPage', () => {
+  it('affiche le formulaire et le titre de la page', async () => {
+    renderRoute('/register')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Crée ton compte')
+    expect(screen.getByText('Au moins 12 caractères.')).toBeInTheDocument()
+    expect(document.title).toBe('Créer un compte – AREA')
+  })
+
+  it('refuse un mot de passe trop court', async () => {
+    renderRoute('/register')
+    await fillForm({ password: 'court' })
+    expect(await screen.findAllByText('Au moins 12 caractères.')).toHaveLength(2)
+  })
+
+  it('refuse deux mots de passe différents', async () => {
+    renderRoute('/register')
+    await fillForm({ confirm: 'another-long-password' })
+    expect(await screen.findByText('Les mots de passe ne correspondent pas.')).toBeInTheDocument()
+  })
+
+  it('exige d\'accepter les conditions', async () => {
+    renderRoute('/register')
+    await fillForm({ acceptTerms: false })
+    expect(await screen.findByText('Tu dois accepter les conditions pour créer un compte.')).toBeInTheDocument()
+  })
+
+  it("annonce l'email de confirmation après la création", async () => {
+    server.use(http.post(registerUrl, () => new HttpResponse(null, { status: 201 })))
+    renderRoute('/register')
+    await fillForm()
+    expect(await screen.findByRole('status')).toHaveTextContent('Un email de confirmation a été envoyé à lea@example.com')
+  })
+
+  it('signale un compte déjà existant', async () => {
+    server.use(http.post(registerUrl, () => new HttpResponse(null, { status: 409 })))
+    renderRoute('/register')
+    await fillForm()
+    expect(await screen.findByRole('alert')).toHaveTextContent('déjà utilisé')
+  })
+
+  it('distingue un serveur injoignable', async () => {
+    server.use(http.post(registerUrl, () => HttpResponse.error()))
+    renderRoute('/register')
+    await fillForm()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de joindre le serveur.')
+  })
+
+  it('traite un 502 du proxy comme un serveur injoignable', async () => {
+    server.use(http.post(registerUrl, () => new HttpResponse(null, { status: 502 })))
+    renderRoute('/register')
+    await fillForm()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de joindre le serveur.')
+  })
+
+  it('mène à la connexion', async () => {
+    const user = userEvent.setup()
+    const { router } = renderRoute('/register')
+    await user.click(await screen.findByRole('link', { name: 'Se connecter' }))
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it("n'a pas de violation axe", async () => {
+    const { container } = renderRoute('/register')
+    await screen.findByRole('heading', { level: 1 })
+    const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
+    expect(results.violations).toEqual([])
+  })
+})
