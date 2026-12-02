@@ -1,0 +1,40 @@
+:root {
+  --color-bg: #f3f4f6;
+  --color-surface: #ffffff;
+  --color-text: #111318;
+  --color-text-inverse: #ffffff;
+  --color-muted: #5f6673;
+  --color-border: #d0d5dd;
+  --color-border-field: #858c99;
+  --color-primary: #2f56e3;
+  --color-primary-hover: #2445c4;
+  --color-primary-soft: #e6ecfd;
+  --color-success: #1e7b45;
+  --color-success-soft: #e3f4ea;
+  --color-danger: #c62828;
+  --color-danger-soft: #fdecea;
+  --color-focus: #2f56e3;
+
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-title: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.5rem;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  --field-height: 3.25rem;
+}
