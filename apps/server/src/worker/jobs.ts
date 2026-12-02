@@ -8,30 +8,39 @@
 // La transaction de prise est courte : elle passe le job à `running` puis valide AVANT l'exécution.
 // Aucune transaction ne reste donc ouverte pendant les appels aux services (jusqu'à 10 s chacun).
 // En contrepartie, un worker tué laisse son job en `running` : failInterruptedJobs le rattrape.
+import { setTimeout as sleep } from "node:timers/promises";
 import { and, asc, eq, inArray, lte, lt, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import type { Executor, Transaction } from "../db/executor.js";
+import type { Transaction } from "../db/executor.js";
 import { jobs, runs, triggerEvents } from "../db/schema.js";
+import { toStoredError } from "./errors.js";
 
 export type ClaimedJob = {
   id: string;
   workflowId: string;
   payload: unknown;
-  /** Numéro de cette tentative, à partir de 1. */
+  /** Numéro de cette tentative, à partir de 1. Identifie la prise : voir finishJob. */
   attempts: number;
 };
 
+/** `error` est un code sûr à stocker (voir errors.ts). */
 export type JobOutcome = { status: "done" } | { status: "failed"; error: string };
 
-/** Exécute un job. Lève une erreur si le job échoue. */
-export type JobHandler = (job: ClaimedJob) => Promise<void>;
+/**
+ * Ce que renvoie l'exécution d'un job. `closeInTransaction` permet au moteur de clore son run
+ * dans la même transaction que le job : les deux changent d'état ensemble, ou pas du tout.
+ */
+export type JobResult = { outcome: JobOutcome; closeInTransaction?: (tx: Transaction) => Promise<void> };
 
-/** Longueur maximale gardée pour le message d'erreur d'un job. */
-const MAX_ERROR_LENGTH = 1000;
+/**
+ * Exécute un job. Ne rien renvoyer vaut un succès. Lever une erreur vaut un échec : une JobError
+ * garde son code, toute autre erreur devient `internal_error` (voir errors.ts).
+ */
+export type JobHandler = (job: ClaimedJob) => Promise<JobResult | void>;
 
 /** Prend le prochain job dû, ou renvoie null si la file est vide. */
-export async function claimNextJob(executor: Executor = db): Promise<ClaimedJob | null> {
-  return executor.transaction(async (tx) => {
+export async function claimNextJob(): Promise<ClaimedJob | null> {
+  return db.transaction(async (tx) => {
     const [next] = await tx
       .select({ id: jobs.id })
       .from(jobs)
@@ -51,60 +60,91 @@ export async function claimNextJob(executor: Executor = db): Promise<ClaimedJob 
 }
 
 /**
- * Termine un job pris par ce worker. `alsoInTransaction` permet au moteur de clore son run
- * dans la même transaction : le job et son run changent d'état ensemble, ou pas du tout.
- * Renvoie false si le job n'était plus `running` (déjà marqué interrompu) : rien n'est modifié.
+ * Termine un job pris par ce worker. Renvoie false, sans rien modifier, si cette prise n'est plus
+ * la bonne : le job n'est plus `running` (marqué interrompu entre-temps), ou il a été repris depuis
+ * (`attempts` a changé, cas d'un futur retry). Un worker en retard n'écrase donc jamais un autre.
+ *
+ * Un job qui échoue ferme aussi son run s'il est resté `running` (le moteur a levé une erreur
+ * avant de le clore) : pas de run éternellement « en cours » dans l'historique.
  */
 export async function finishJob(
-  jobId: string,
+  job: Pick<ClaimedJob, "id" | "attempts">,
   outcome: JobOutcome,
-  alsoInTransaction?: (tx: Transaction) => Promise<void>,
+  closeInTransaction?: (tx: Transaction) => Promise<void>,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const updated = await tx
       .update(jobs)
-      .set({
-        status: outcome.status,
-        lockedAt: null,
-        error: outcome.status === "failed" ? outcome.error.slice(0, MAX_ERROR_LENGTH) : null,
-      })
-      .where(and(eq(jobs.id, jobId), eq(jobs.status, "running")))
+      .set({ status: outcome.status, lockedAt: null, error: outcome.status === "failed" ? outcome.error : null })
+      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.attempts, job.attempts)))
       .returning({ id: jobs.id });
     if (updated.length === 0) return false;
-    await alsoInTransaction?.(tx);
+
+    await closeInTransaction?.(tx);
+    if (outcome.status === "failed") {
+      await tx
+        .update(runs)
+        .set({ status: "failed", finishedAt: sql`now()` })
+        .where(and(eq(runs.jobId, job.id), eq(runs.status, "running")));
+    }
     return true;
   });
 }
 
 /**
  * Prend un job, l'exécute et enregistre le résultat. Renvoie false si la file était vide.
- * Une erreur du job est enregistrée sur le job et n'est pas relancée : un job en échec
- * ne doit pas arrêter le worker. Une erreur de la base, elle, remonte.
+ * Une erreur du job est enregistrée sur le job et ne remonte pas. Une erreur de la base remonte.
  */
 export async function processNextJob(handler: JobHandler): Promise<boolean> {
   const job = await claimNextJob();
   if (!job) return false;
 
-  let outcome: JobOutcome;
+  let result: JobResult;
   try {
-    await handler(job);
-    outcome = { status: "done" };
+    result = (await handler(job)) ?? { outcome: { status: "done" } };
   } catch (error) {
-    // Seul le message est gardé : jamais l'objet d'erreur complet, qui peut contenir une requête et ses en-têtes.
-    outcome = { status: "failed", error: error instanceof Error ? error.message : "unknown_error" };
+    result = { outcome: { status: "failed", error: toStoredError(error) } };
   }
-  await finishJob(job.id, outcome);
+
+  try {
+    await finishJob(job, result.outcome, result.closeInTransaction);
+  } catch (error) {
+    // La clôture du run a échoué : le job ne doit pas rester `running` pour autant.
+    if (!result.closeInTransaction) throw error;
+    await finishJob(job, { status: "failed", error: toStoredError(error) });
+  }
   return true;
 }
 
+export type JobLanesOptions = {
+  /** Nombre de jobs exécutés en parallèle. */
+  concurrency: number;
+  /** Pause d'une voie quand la file est vide, ou après une erreur de la base. */
+  idleMs: number;
+  /** Arrêt demandé : chaque voie termine son job en cours, puis s'arrête. */
+  signal: AbortSignal;
+  /** Erreur de la base (claim ou fin de job) : journalisée, la voie réessaie après une pause. */
+  onError: (error: unknown) => void;
+};
+
 /**
- * Traite les jobs dus avec `concurrency` jobs en parallèle, jusqu'à ce que la file soit vide
- * ou que l'arrêt soit demandé. Un job commencé est toujours terminé avant de rendre la main.
+ * Fait tourner `concurrency` voies indépendantes jusqu'à l'arrêt. Chaque voie enchaîne les jobs,
+ * et attend `idleMs` quand la file est vide. Une voie occupée par un job lent ne retarde donc
+ * pas les autres : un job qui arrive est pris par la première voie libre.
+ * Une erreur de la base n'arrête ni la voie ni le worker : les jobs en cours des autres voies
+ * se terminent normalement, et la voie réessaie après une pause.
  */
-export async function drainJobs(handler: JobHandler, concurrency: number, signal: AbortSignal): Promise<void> {
+export async function runJobLanes(handler: JobHandler, options: JobLanesOptions): Promise<void> {
+  const { concurrency, idleMs, signal, onError } = options;
   const lane = async () => {
-    while (!signal.aborted && (await processNextJob(handler))) {
-      // on enchaîne tant qu'il reste des jobs
+    while (!signal.aborted) {
+      let processed = false;
+      try {
+        processed = await processNextJob(handler);
+      } catch (error) {
+        onError(error);
+      }
+      if (!processed) await sleep(idleMs, undefined, { signal }).catch(() => undefined); // réveillée par l'arrêt
     }
   };
   await Promise.all(Array.from({ length: concurrency }, lane));
