@@ -1,0 +1,33 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  font-family: var(--font-title);
+  font-size: clamp(2rem, 1.4rem + 2.5vw, 3.25rem);
+  line-height: 1.1;
+  font-weight: 700;
+  max-width: 14ch;
+}
+
+.subtitle {
+  color: var(--color-muted);
+  font-size: var(--font-size-lg);
+}
+
+@media (min-width: 640px) {
+  .panel {
+    text-align: center;
+    align-items: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .panel {
+    text-align: left;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+}
