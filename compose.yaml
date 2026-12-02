@@ -1,0 +1,59 @@
+name: area
+
+x-server-env: &server-env
+  DATABASE_URL: postgres://area:area@postgres:5432/area
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: area
+      POSTGRES_PASSWORD: area
+      POSTGRES_DB: area
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "area", "-d", "area"]
+      interval: 2s
+      retries: 30
+
+  # Applique les migrations puis s'arrête. L'api et le worker attendent qu'il ait réussi.
+  migrate:
+    build: ./apps/server
+    image: area-server
+    command: ["node", "dist/db/migrate.js"]
+    environment: *server-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: area-server
+    pull_policy: never   # image construite localement par le service migrate, jamais téléchargée
+    command: ["node", "dist/api/main.js"]
+    environment:
+      <<: *server-env
+      API_PORT: "8080"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    image: area-server
+    pull_policy: never
+    command: ["node", "dist/worker/main.js"]
+    environment:
+      <<: *server-env
+      WORKER_INTERVAL_MS: "1000"
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:

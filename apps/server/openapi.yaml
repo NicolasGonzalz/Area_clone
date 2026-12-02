@@ -1,0 +1,985 @@
+openapi: 3.0.3
+info:
+  title: AREA API
+  version: 0.1.0
+  description: |
+    Contrat entre le serveur AREA, le client web et le client mobile.
+    Écrit avant le code : le serveur valide les requêtes contre ce fichier,
+    et les clients génèrent leur code d'appel à partir de lui.
+
+    Erreurs : toutes les réponses d'erreur suivent le schéma `Error`. Le champ `error` est un code
+    stable que les clients traduisent eux-mêmes (aucun texte à afficher n'est envoyé).
+
+    Authentification : `Authorization: Bearer <jeton de session>`, sur toutes les routes sauf
+    celles marquées `security: []`.
+
+servers:
+  - url: http://localhost:8080
+
+tags:
+  - name: system
+    description: Santé du serveur et découverte du catalogue.
+  - name: auth
+    description: Comptes locaux, OIDC et sessions.
+  - name: connections
+    description: Connexion OAuth2 aux services (GitHub, Gmail…).
+  - name: workflows
+    description: Création, modification, activation des workflows (le builder est sur le web).
+  - name: runs
+    description: Historique des exécutions (affiché sur le mobile).
+  - name: webhooks
+    description: Événements envoyés par les services eux-mêmes, pas par les clients.
+
+security:
+  - sessionToken: []
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: État du serveur
+      security: []
+      responses:
+        "200":
+          description: Le serveur répond.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+
+  /about.json:
+    get:
+      tags: [system]
+      operationId: getCatalog
+      summary: Découverte des services, Actions et REActions
+      description: Les clients construisent leur catalogue à partir de cette réponse, sans rien coder en dur.
+      security: []
+      responses:
+        "200":
+          description: Catalogue des services.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catalog"
+
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Créer un compte local
+      description: Envoie un mail de confirmation. Le compte ne peut pas se connecter avant confirmation.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "201":
+          description: Compte créé, mail de confirmation envoyé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /auth/verify-email:
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      summary: Confirmer un compte avec le jeton reçu par mail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmail"
+      responses:
+        "204":
+          description: Compte confirmé.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Connexion par email et mot de passe
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "200":
+          description: Connecté. Le jeton est à envoyer en Bearer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Révoquer la session courante
+      responses:
+        "204":
+          description: Session supprimée, le jeton ne fonctionne plus.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/oidc/{provider}/authorize:
+    get:
+      tags: [auth]
+      operationId: startOidcLogin
+      summary: Démarrer une connexion OIDC
+      description: Renvoie l'URL du fournisseur vers laquelle rediriger l'utilisateur.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/OidcProvider"
+      responses:
+        "200":
+          description: URL d'autorisation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthorizationUrl"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /auth/oidc/{provider}/callback:
+    get:
+      tags: [auth]
+      operationId: finishOidcLogin
+      summary: Retour du fournisseur OIDC
+      description: |
+        Appelé par le navigateur au retour du fournisseur. Redirige vers le client.
+        La façon dont le jeton de session est remis au web et au mobile reste à préciser (SEC-AUTH).
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/OidcProvider"
+        - $ref: "#/components/parameters/OAuthCode"
+        - $ref: "#/components/parameters/OAuthState"
+      responses:
+        "302":
+          description: Redirection vers le client.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Utilisateur connecté
+      responses:
+        "200":
+          description: Utilisateur connecté.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /connections:
+    get:
+      tags: [connections]
+      operationId: listConnections
+      summary: Services connectés par l'utilisateur
+      responses:
+        "200":
+          description: Connexions de l'utilisateur.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /connections/{service}/authorize:
+    get:
+      tags: [connections]
+      operationId: startConnection
+      summary: Démarrer la connexion OAuth2 d'un service
+      description: Renvoie l'URL du service vers laquelle rediriger l'utilisateur.
+      parameters:
+        - $ref: "#/components/parameters/Service"
+      responses:
+        "200":
+          description: URL d'autorisation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthorizationUrl"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /connections/{service}/callback:
+    get:
+      tags: [connections]
+      operationId: finishConnection
+      summary: Retour du service après autorisation
+      description: Appelé par le navigateur au retour du service. Stocke les jetons chiffrés puis redirige vers le client.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Service"
+        - $ref: "#/components/parameters/OAuthCode"
+        - $ref: "#/components/parameters/OAuthState"
+      responses:
+        "302":
+          description: Redirection vers le client.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /connections/{service}:
+    delete:
+      tags: [connections]
+      operationId: deleteConnection
+      summary: Déconnecter un service
+      description: Supprime les jetons et désactive les workflows qui utilisent ce service.
+      parameters:
+        - $ref: "#/components/parameters/Service"
+      responses:
+        "204":
+          description: Service déconnecté.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /workflows:
+    get:
+      tags: [workflows]
+      operationId: listWorkflows
+      summary: Workflows de l'utilisateur
+      responses:
+        "200":
+          description: Liste des workflows.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkflowSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [workflows]
+      operationId: createWorkflow
+      summary: Créer un workflow
+      description: Le workflow est validé entièrement ; s'il est invalide, rien n'est enregistré. Il est créé désactivé.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowInput"
+      responses:
+        "201":
+          description: Workflow créé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+
+  /workflows/{workflowId}:
+    get:
+      tags: [workflows]
+      operationId: getWorkflow
+      summary: Lire un workflow
+      parameters:
+        - $ref: "#/components/parameters/WorkflowId"
+      responses:
+        "200":
+          description: Workflow.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [workflows]
+      operationId: updateWorkflow
+      summary: Remplacer un workflow
+      description: |
+        Remplace le workflow entier. Changer le service ou le type du déclencheur est refusé (422,
+        `trigger_changed`) : il faut créer un nouveau workflow.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowInput"
+      responses:
+        "200":
+          description: Workflow modifié.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+    delete:
+      tags: [workflows]
+      operationId: deleteWorkflow
+      summary: Supprimer un workflow
+      parameters:
+        - $ref: "#/components/parameters/WorkflowId"
+      responses:
+        "204":
+          description: Workflow supprimé, avec son historique.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /workflows/{workflowId}/enable:
+    post:
+      tags: [workflows]
+      operationId: enableWorkflow
+      summary: Activer un workflow
+      description: |
+        Crée la surveillance du déclencheur (curseur de polling ou webhook chez le service).
+        Si elle ne peut pas être créée, le workflow reste désactivé.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowId"
+      responses:
+        "200":
+          description: Workflow activé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
+  /workflows/{workflowId}/disable:
+    post:
+      tags: [workflows]
+      operationId: disableWorkflow
+      summary: Désactiver un workflow
+      parameters:
+        - $ref: "#/components/parameters/WorkflowId"
+      responses:
+        "200":
+          description: Workflow désactivé.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /workflows/{workflowId}/runs:
+    get:
+      tags: [runs]
+      operationId: listRuns
+      summary: Historique des exécutions d'un workflow
+      description: Du plus récent au plus ancien. Pour la page suivante, passer `before` = `started_at` du dernier run reçu.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowId"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Runs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Run"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /runs/{runId}:
+    get:
+      tags: [runs]
+      operationId: getRun
+      summary: Détail d'une exécution, étape par étape
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Run avec ses étapes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /webhooks/github/{nodeId}:
+    post:
+      tags: [webhooks]
+      operationId: receiveGithubWebhook
+      summary: Événement envoyé par GitHub
+      description: |
+        Appelé par GitHub, pas par les clients. La signature est vérifiée avec le secret du webhook ;
+        un événement déjà reçu est ignoré (dédup) mais répond quand même 204.
+      security: []
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "204":
+          description: Événement pris en compte (ou déjà reçu).
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    sessionToken:
+      type: http
+      scheme: bearer
+      description: Jeton de session opaque obtenu par /auth/login ou OIDC. Révoqué par /auth/logout.
+
+  parameters:
+    WorkflowId:
+      name: workflowId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Service:
+      name: service
+      in: path
+      required: true
+      description: Identifiant du service, tel que listé par /about.json.
+      schema:
+        type: string
+        pattern: "^[a-z][a-z0-9_]*$"
+    OidcProvider:
+      name: provider
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [google]
+    OAuthCode:
+      name: code
+      in: query
+      required: true
+      schema:
+        type: string
+    OAuthState:
+      name: state
+      in: query
+      required: true
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Requête mal formée (ne respecte pas ce contrat).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Non connecté, session expirée, identifiants ou signature invalides.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Connecté mais pas autorisé (ex. compte pas encore confirmé, `email_not_verified`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Introuvable, y compris une ressource qui appartient à un autre utilisateur.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Conflit avec l'existant (ex. email déjà utilisé, `email_taken`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unprocessable:
+      description: Requête bien formée mais refusée (référence inconnue, service non connecté, jeton expiré…). Le détail est dans `details`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadGateway:
+      description: Le service tiers a refusé ou n'a pas répondu (ex. création du webhook GitHub impossible).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Code stable, à traduire par le client (ex. `workflow_invalid`, `email_taken`).
+        message:
+          type: string
+          description: Explication pour les développeurs, pas pour l'utilisateur.
+        details:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path:
+                type: string
+                description: Emplacement du problème dans le corps envoyé (ex. `steps[0].config.subject`).
+              message:
+                type: string
+
+    LocalizedText:
+      type: object
+      required: [fr, en]
+      properties:
+        fr:
+          type: string
+        en:
+          type: string
+
+    Credentials:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+
+    VerifyEmail:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 256
+
+    Session:
+      type: object
+      required: [token, expires_at]
+      properties:
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    User:
+      type: object
+      required: [id, email, email_verified, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    AuthorizationUrl:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+
+    Connection:
+      type: object
+      required: [service, status, scopes, created_at]
+      properties:
+        service:
+          type: string
+        status:
+          type: string
+          enum: [active, revoked]
+        scopes:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+
+    Catalog:
+      type: object
+      required: [catalog_version, services]
+      properties:
+        catalog_version:
+          type: string
+          description: Change à chaque modification du catalogue.
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogService"
+
+    CatalogService:
+      type: object
+      required: [id, name, auth, actions, reactions]
+      properties:
+        id:
+          type: string
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        auth:
+          type: string
+          enum: [oauth2, api_key]
+          description: "`api_key` : clé globale du serveur, l'utilisateur n'a rien à connecter."
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogNode"
+        reactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogNode"
+
+    CatalogNode:
+      type: object
+      required: [type, name, description, params, outputs]
+      properties:
+        type:
+          type: string
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        description:
+          $ref: "#/components/schemas/LocalizedText"
+        params:
+          type: object
+          description: JSON Schema des champs de `config` ; le builder en déduit son formulaire.
+        outputs:
+          type: array
+          description: Champs produits, utilisables par les étapes suivantes via `{{ key.champ }}`.
+          items:
+            $ref: "#/components/schemas/CatalogOutput"
+
+    CatalogOutput:
+      type: object
+      required: [key, type, description]
+      properties:
+        key:
+          type: string
+        type:
+          type: string
+          enum: [string, number, boolean]
+        description:
+          $ref: "#/components/schemas/LocalizedText"
+
+    NodeKey:
+      type: string
+      pattern: "^[a-z][a-z0-9_]*$"
+      maxLength: 50
+      description: Nom stable du nœud, utilisé dans les références `{{ key.champ }}`. `trigger` est réservé.
+
+    NodeConfig:
+      type: object
+      description: Paramètres du nœud, définis par le catalogue (`params`). Les valeurs texte peuvent contenir des `{{ key.champ }}`.
+
+    Trigger:
+      type: object
+      additionalProperties: false
+      required: [service, type, config]
+      properties:
+        service:
+          type: string
+        type:
+          type: string
+        config:
+          $ref: "#/components/schemas/NodeConfig"
+
+    Reaction:
+      type: object
+      additionalProperties: false
+      required: [key, service, type, config]
+      properties:
+        key:
+          $ref: "#/components/schemas/NodeKey"
+        service:
+          type: string
+        type:
+          type: string
+        config:
+          $ref: "#/components/schemas/NodeConfig"
+
+    Condition:
+      type: object
+      additionalProperties: false
+      required: [key, ref, operator, then, else]
+      description: |
+        Une seule condition, après les `steps`. `then` et `else` ne contiennent que des réactions :
+        l'imbrication est impossible. Une branche vide signifie « ne rien faire ».
+      properties:
+        key:
+          $ref: "#/components/schemas/NodeKey"
+        ref:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*\\.[A-Za-z0-9_]+$"
+          description: Référence comparée, sans accolades (ex. `trigger.title`).
+        operator:
+          type: string
+          enum: [equals, contains, greater_than, exists]
+        value:
+          type: string
+          maxLength: 1000
+          description: Valeur littérale. Obligatoire sauf pour `exists`. Comparée comme un nombre pour `greater_than`.
+        then:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Reaction"
+        else:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Reaction"
+
+    WorkflowInput:
+      type: object
+      additionalProperties: false
+      required: [name, trigger, steps]
+      description: |
+        Exécution : `trigger`, puis les `steps` dans l'ordre, puis la `condition` si elle existe.
+        Au moins une réaction au total. Une étape ne peut référencer que des nœuds exécutés avant elle.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        trigger:
+          $ref: "#/components/schemas/Trigger"
+        steps:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Reaction"
+        condition:
+          $ref: "#/components/schemas/Condition"
+
+    WorkflowSummary:
+      type: object
+      required: [id, name, enabled, created_at, trigger]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        trigger:
+          type: object
+          required: [service, type]
+          properties:
+            service:
+              type: string
+            type:
+              type: string
+
+    Workflow:
+      type: object
+      required: [id, name, enabled, created_at, trigger, steps]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        trigger:
+          $ref: "#/components/schemas/Trigger"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reaction"
+        condition:
+          $ref: "#/components/schemas/Condition"
+
+    Run:
+      type: object
+      required: [id, workflow_id, status, started_at, finished_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflow_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [running, success, failed]
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    RunStep:
+      type: object
+      required: [node_key, service, type, status, input, output, error]
+      properties:
+        node_key:
+          type: string
+        service:
+          type: string
+          nullable: true
+          description: "`null` pour la condition."
+        type:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [success, failed]
+        input:
+          type: object
+          nullable: true
+          description: Config du nœud après résolution des `{{ }}`.
+        output:
+          type: object
+          nullable: true
+        error:
+          type: string
+          nullable: true
+
+    RunDetail:
+      type: object
+      required: [id, workflow_id, status, started_at, finished_at, steps]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflow_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [running, success, failed]
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunStep"
