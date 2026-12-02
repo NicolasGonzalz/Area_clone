@@ -13,10 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Placeholder
         run: echo "Lint / tests / build à brancher une fois les stacks choisies"
-
   mirror:
     name: Mirror to Epitech repository
-    needs: checks
+    needs: [checks, server]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -27,3 +26,39 @@ jobs:
         with:
           target_repo_url: git@github.com:EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-1.git
           ssh_private_key: ${{ secrets.GIT_SSH_PRIVATE_KEY }}
+
+  server:
+    name: Server (lint, typecheck, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/server
+    # Vrai Postgres pour les tests : le comportement des contraintes ne se simule pas.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: area
+          POSTGRES_PASSWORD: area
+          POSTGRES_DB: area
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U area -d area"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/server/package-lock.json
+      - run: npm ci
+      - run: cp .env.example .env
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Build de l'image Docker
+        run: docker build -t area-server .
