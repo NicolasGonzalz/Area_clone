@@ -1,0 +1,162 @@
+// Schéma de la base, traduit de doc/schema-db.md (qui reste la référence et explique chaque choix).
+import { sql } from "drizzle-orm";
+import {
+  boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid,
+} from "drizzle-orm/pg-core";
+
+const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+export const nodeKind = pgEnum("node_kind", ["trigger", "condition", "reaction"]);
+export const nodeBranch = pgEnum("node_branch", ["then", "else"]);
+export const connectionStatus = pgEnum("connection_status", ["active", "revoked"]);
+export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
+export const runStatus = pgEnum("run_status", ["running", "success", "failed"]);
+export const stepStatus = pgEnum("step_status", ["success", "failed"]);
+
+// ===== Identité =====
+
+export const users = pgTable("users", {
+  id: uuid().primaryKey().defaultRandom(),
+  email: text().notNull().unique(),
+  emailVerifiedAt: timestamp({ withTimezone: true }),
+  passwordHash: text(),
+  oidcProvider: text(),
+  oidcSub: text(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("users_oidc_identity").on(t.oidcProvider, t.oidcSub),
+  check("users_oidc_pair", sql`(${t.oidcProvider} IS NULL) = (${t.oidcSub} IS NULL)`),
+  check("users_has_login", sql`${t.passwordHash} IS NOT NULL OR ${t.oidcSub} IS NOT NULL`),
+]);
+
+export const emailVerifications = pgTable("email_verifications", {
+  tokenHash: text().primaryKey(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export const sessions = pgTable("sessions", {
+  tokenHash: text().primaryKey(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export const serviceConnections = pgTable("service_connections", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  service: text().notNull(),
+  status: connectionStatus().notNull().default("active"),
+  accessToken: text().notNull(),
+  refreshToken: text(),
+  expiresAt: timestamp({ withTimezone: true }),
+  scopes: text().array().notNull(),
+  extra: jsonb(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("service_connections_one_per_service").on(t.userId, t.service),
+]);
+
+// ===== Workflows =====
+
+export const workflows = pgTable("workflows", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  enabled: boolean().notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const workflowNodes = pgTable("workflow_nodes", {
+  id: uuid().primaryKey().defaultRandom(),
+  workflowId: uuid().notNull().references(() => workflows.id, { onDelete: "cascade" }),
+  key: text().notNull(),
+  position: integer().notNull(),
+  kind: nodeKind().notNull(),
+  branch: nodeBranch(),
+  service: text(),
+  type: text(),
+  config: jsonb().notNull(),
+}, (t) => [
+  unique("workflow_nodes_key").on(t.workflowId, t.key),
+  unique("workflow_nodes_position").on(t.workflowId, t.position),
+  uniqueIndex("one_condition_per_workflow").on(t.workflowId).where(sql`${t.kind} = 'condition'`),
+  check("workflow_nodes_key_format", sql`${t.key} ~ '^[a-z][a-z0-9_]*$'`),
+  check("workflow_nodes_trigger_key", sql`(${t.kind} = 'trigger') = (${t.key} = 'trigger')`),
+  check("workflow_nodes_trigger_first", sql`(${t.kind} = 'trigger') = (${t.position} = 1)`),
+  check("workflow_nodes_branch_on_reaction", sql`${t.kind} = 'reaction' OR ${t.branch} IS NULL`),
+  check("workflow_nodes_service_type", sql`(${t.kind} = 'condition' AND ${t.service} IS NULL AND ${t.type} IS NULL)
+      OR (${t.kind} <> 'condition' AND ${t.service} IS NOT NULL AND ${t.type} IS NOT NULL)`),
+]);
+
+// ===== Détection des occurrences =====
+
+export const triggerStates = pgTable("trigger_states", {
+  nodeId: uuid().primaryKey().references(() => workflowNodes.id, { onDelete: "cascade" }),
+  cursor: jsonb(),
+  nextPollAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("trigger_states_due").on(t.nextPollAt),
+]);
+
+export const webhookSubscriptions = pgTable("webhook_subscriptions", {
+  id: uuid().primaryKey().defaultRandom(),
+  nodeId: uuid().notNull().unique().references(() => workflowNodes.id, { onDelete: "cascade" }),
+  service: text().notNull(),
+  externalId: text().notNull(),
+  secret: text().notNull(),
+  createdAt: createdAt(),
+});
+
+export const triggerEvents = pgTable("trigger_events", {
+  id: uuid().primaryKey().defaultRandom(),
+  nodeId: uuid().notNull().references(() => workflowNodes.id, { onDelete: "cascade" }),
+  externalId: text().notNull(),
+  receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  unique("trigger_events_occurrence").on(t.nodeId, t.externalId),
+  index("trigger_events_received_at").on(t.receivedAt),
+]);
+
+// ===== Exécution =====
+
+export const jobs = pgTable("jobs", {
+  id: uuid().primaryKey().defaultRandom(),
+  workflowId: uuid().notNull().references(() => workflows.id, { onDelete: "cascade" }),
+  eventId: uuid().unique().references(() => triggerEvents.id, { onDelete: "set null" }),
+  payload: jsonb().notNull(),
+  status: jobStatus().notNull().default("pending"),
+  runAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  lockedAt: timestamp({ withTimezone: true }),
+  attempts: integer().notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [
+  index("jobs_pending").on(t.runAt).where(sql`${t.status} = 'pending'`),
+  index("jobs_running").on(t.lockedAt).where(sql`${t.status} = 'running'`),
+  check("jobs_running_is_locked", sql`(${t.status} = 'running') = (${t.lockedAt} IS NOT NULL)`),
+]);
+
+export const runs = pgTable("runs", {
+  id: uuid().primaryKey().defaultRandom(),
+  workflowId: uuid().notNull().references(() => workflows.id, { onDelete: "cascade" }),
+  jobId: uuid().notNull().references(() => jobs.id, { onDelete: "cascade" }),
+  status: runStatus().notNull(),
+  startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp({ withTimezone: true }),
+});
+
+export const runSteps = pgTable("run_steps", {
+  id: uuid().primaryKey().defaultRandom(),
+  runId: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
+  nodeId: uuid().references(() => workflowNodes.id, { onDelete: "set null" }),
+  nodeKey: text().notNull(),
+  service: text(),
+  type: text(),
+  status: stepStatus().notNull(),
+  input: jsonb(),
+  output: jsonb(),
+  error: text(),
+}, (t) => [
+  check("run_steps_error_iff_failed", sql`(${t.status} = 'failed') = (${t.error} IS NOT NULL)`),
+]);
