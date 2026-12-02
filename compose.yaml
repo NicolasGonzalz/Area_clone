@@ -50,6 +50,7 @@ services:
     environment:
       <<: *server-env
       WORKER_INTERVAL_MS: "1000"
+      WORKER_CONCURRENCY: "4"
     restart: unless-stopped
     depends_on:
       migrate:
