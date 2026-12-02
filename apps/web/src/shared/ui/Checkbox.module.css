@@ -1,0 +1,51 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.box {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: transparent;
+}
+
+.checkbox[data-selected] .box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.checkbox[data-invalid] .box {
+  border-color: var(--color-danger);
+}
+
+.checkbox[data-focus-visible] .box {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.description {
+  padding-left: calc(1.5rem + var(--space-3));
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.error {
+  padding-left: calc(1.5rem + var(--space-3));
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
