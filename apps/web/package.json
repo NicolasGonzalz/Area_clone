@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "i18n:check": "node scripts/compare-locale-keys.mjs src/shared/i18n/locales/fr.json src/shared/i18n/locales/en.json"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
