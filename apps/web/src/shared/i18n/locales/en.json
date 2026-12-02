@@ -1,0 +1,176 @@
+{
+  "common": {
+    "appName": "AREA",
+    "language": "Language",
+    "or": "or",
+    "backToLogin": "Back to sign in"
+  },
+  "auth": {
+    "login": {
+      "pageTitle": "Sign in – AREA",
+      "title": "Sign in to your automations",
+      "subtitle": "Build and run your AREA from your browser.",
+      "username": "Username",
+      "password": "Password",
+      "submit": "Sign in",
+      "google": "Continue with Google",
+      "github": "Continue with GitHub",
+      "noAccount": "No account yet?",
+      "register": "Create an account",
+      "invalidCredentials": "Incorrect username or password."
+    },
+    "preview": {
+      "action": "Action",
+      "reaction": "REAction",
+      "actionExample": "An email arrives in Gmail",
+      "reactionExample": "Send a message on Discord"
+    },
+    "register": {
+      "pageTitle": "Create an account – AREA",
+      "title": "Create your account",
+      "subtitle": "One account to connect your services and build your AREA.",
+      "username": "Username",
+      "email": "Email address",
+      "password": "Password",
+      "passwordHint": "At least {{min}} characters.",
+      "confirmPassword": "Confirm password",
+      "submit": "Create my account",
+      "hasAccount": "Already have an account?",
+      "login": "Sign in",
+      "success": "Account created. A confirmation email was sent to {{email}}: open the link inside to activate your account.",
+      "conflict": "This username or email address is already in use.",
+      "acceptTerms": "I accept the terms of use and the privacy policy.",
+      "acceptTermsRequired": "You must accept the terms to create an account."
+    }
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "format": "This format is not valid.",
+    "tooShort": "At least {{min}} characters.",
+    "passwordMismatch": "Passwords do not match."
+  },
+  "errors": {
+    "network": "Cannot reach the server. Check your connection and try again.",
+    "tooManyRequests": "Too many attempts. Try again in a moment.",
+    "tooManyRequestsIn": "Too many attempts. Try again in {{seconds}} s.",
+    "unknown": "Something went wrong. Try again."
+  },
+  "notFound": {
+    "pageTitle": "Page not found – AREA",
+    "title": "Page not found",
+    "text": "This page does not exist or no longer exists."
+  },
+  "error": {
+    "pageTitle": "Error – AREA",
+    "title": "This page could not be displayed",
+    "text": "Reload the page or go back to sign in."
+  },
+  "footer": {
+    "label": "Legal information",
+    "legalNotice": "Legal notice",
+    "privacy": "Privacy",
+    "terms": "Terms of use"
+  },
+  "legal": {
+    "updated": "Last updated: December 2, 2026",
+    "legalNotice": {
+      "pageTitle": "Legal notice – AREA",
+      "title": "Legal notice",
+      "sections": [
+        {
+          "title": "Publisher",
+          "body": "AREA is a student project built by a team at Epitech as part of its curriculum. It has no commercial purpose."
+        },
+        {
+          "title": "Hosting",
+          "body": "The service is deployed with Docker Compose. The hosting provider will be named here if the service goes public."
+        },
+        {
+          "title": "Contact",
+          "body": "For any question about the service or your data, contact the project team."
+        },
+        {
+          "title": "Intellectual property",
+          "body": "The logos of the services shown belong to their owners and are only used to name those services. The Inter and Space Grotesk fonts are licensed under the SIL Open Font License."
+        }
+      ]
+    },
+    "privacy": {
+      "pageTitle": "Privacy – AREA",
+      "title": "Privacy policy",
+      "sections": [
+        {
+          "title": "Controller",
+          "body": "AREA is a student project built by a team at Epitech. This team is responsible for the data processed by the service."
+        },
+        {
+          "title": "Your account data",
+          "body": "Username, email address and password. They are used to create your account, sign you in and send you the confirmation email. Your password is never stored in plain text."
+        },
+        {
+          "title": "Signing in with Google or GitHub",
+          "body": "If you sign in with Google or GitHub, AREA receives your identifier at that provider and your email address. AREA never receives your Google or GitHub password."
+        },
+        {
+          "title": "Connected services",
+          "body": "When you connect a service, you allow AREA to act for you in that service, within the permissions shown when you connect it. These accesses are stored encrypted on the server and are never sent to your browser. Disconnecting a service removes the access."
+        },
+        {
+          "title": "Run history",
+          "body": "For each run of an AREA, the service keeps the date, the result and the data needed to follow it, so you can see what happened."
+        },
+        {
+          "title": "What your browser keeps",
+          "body": "Only your preferred language. No analytics, no advertising trackers, no third-party cookies. Fonts are served by AREA, without calling an external service."
+        },
+        {
+          "title": "Data sharing",
+          "body": "Only with the services you choose: Google or GitHub if you use them to sign in, and each service you link to an AREA. Nothing is sold or used for advertising."
+        },
+        {
+          "title": "Retention",
+          "body": "Your data is kept as long as your account exists. When the account is deleted, the data is erased and access to connected services is revoked."
+        },
+        {
+          "title": "Your rights",
+          "body": "You can access, correct or delete your data, object to its processing or ask for a copy by contacting the team. You can also file a complaint with your data protection authority (in France, the CNIL: cnil.fr)."
+        }
+      ]
+    },
+    "terms": {
+      "pageTitle": "Terms of use – AREA",
+      "title": "Terms of use",
+      "sections": [
+        {
+          "title": "Purpose",
+          "body": "AREA links online services: when an Action happens in a service, one or more REActions run automatically."
+        },
+        {
+          "title": "Your account",
+          "body": "You are responsible for your password and for what is done with your account. Tell the team if you think someone else has used it."
+        },
+        {
+          "title": "Acceptable use",
+          "body": "Do not use AREA to send spam, access accounts that are not yours or overload connected services. Each connected service's own rules also apply."
+        },
+        {
+          "title": "Connected services",
+          "body": "AREA acts in the services you connect, with the permissions you granted. The team is not responsible for changes or outages of those services."
+        },
+        {
+          "title": "Availability",
+          "body": "AREA is a student project provided as is, with no availability guarantee. An AREA may fail or be delayed."
+        },
+        {
+          "title": "Ending use",
+          "body": "You can delete your account at any time. The team may suspend an account that does not follow these terms."
+        },
+        {
+          "title": "Changes",
+          "body": "These terms may change. The date of the last update is shown at the top of the page."
+        }
+      ]
+    }
+  }
+}
