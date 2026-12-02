@@ -1,0 +1,11 @@
+.text {
+  margin-top: var(--space-8);
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
