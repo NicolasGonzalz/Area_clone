@@ -8,6 +8,13 @@
       "when": 1796210720339,
       "tag": "0000_flippant_randall_flagg",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796243724584,
+      "tag": "0001_jobs_error",
+      "breakpoints": true
     }
   ]
 }
