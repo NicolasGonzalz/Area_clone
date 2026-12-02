@@ -187,6 +187,7 @@ CREATE TABLE jobs (
   run_at      timestamptz NOT NULL DEFAULT now(),
   locked_at   timestamptz,                       -- quand un worker l'a pris
   attempts    integer NOT NULL DEFAULT 0,        -- compté seulement : le rejeu relève d'ENG-RETRY
+  error       text,                              -- code de l'échec (`interrupted`, `database_error`…), NULL sinon
   created_at  timestamptz NOT NULL DEFAULT now(),
   CHECK ((status = 'running') = (locked_at IS NOT NULL))
 );
@@ -232,7 +233,7 @@ CREATE TABLE run_steps (
 ### Webhook (GitHub)
 
 1. L'`api` vérifie la signature avec `webhook_subscriptions.secret`. Si elle est invalide : 401, rien n'est écrit.
-2. Même insertion qu'au polling (`trigger_events` puis `jobs`), dans une transaction.
+2. Même insertion qu'au polling (`trigger_events` puis `jobs`), dans une transaction : la fonction partagée `recordOccurrence` (`src/triggers/occurrences.ts`). Elle lit le workflow du job dans `workflow_nodes`, et retire le caractère NUL, que Postgres refuse.
 3. Réponse 2xx dans tous les cas, un doublon n'étant pas une erreur.
 
 ### Exécution d'un job
@@ -242,11 +243,17 @@ CREATE TABLE run_steps (
    - **Références** : résolution des `{{ key.champ }}` depuis `payload` (pour `trigger`) et depuis les `output` des étapes précédentes. C'est une substitution de données uniquement, jamais une évaluation de code. Si une valeur manque, l'étape échoue avec `missing_value`.
    - **Condition** : elle est évaluée, puis on ne suit que les nœuds de la branche choisie.
    - **Historique** : chaque nœud exécuté écrit un `run_steps` (`input`, `output`, `error`).
-3. Fin, en une transaction : `runs` (`success` ou `failed`), `jobs` (`done` ou `failed`) et `locked_at = NULL`. Le run s'arrête à la première étape en échec.
+3. Fin, en une transaction : `runs` (`success` ou `failed`), `jobs` (`done` ou `failed`) et `locked_at = NULL`. Le run s'arrête à la première étape en échec. La mise à jour du job ne s'applique que s'il est encore `running` avec le même `attempts` : un worker en retard n'écrase jamais une autre tentative. Un job `failed` ferme aussi son run s'il est resté `running`.
+
+**Code d'erreur du job** (`jobs.error`) : jamais le message brut d'une erreur, qui peut contenir la requête SQL et ses paramètres (un jeton, le contenu d'un mail). Seules les erreurs levées par notre code (`JobError`) gardent leur code ; une erreur de requête devient `database_error`, toute autre erreur `internal_error`.
+
+**Parallélisme** : le worker fait tourner `WORKER_CONCURRENCY` voies indépendantes. Chaque voie enchaîne les jobs et attend `WORKER_INTERVAL_MS` quand la file est vide : un job lent n'occupe que sa voie. Une erreur de la base est journalisée et la voie réessaie, sans arrêter le worker ni les jobs des autres voies.
 
 ### Tâches périodiques du worker
 
-- **Toutes les minutes** : les jobs `running` avec `locked_at < now() - interval '10 minutes'` passent `failed`, et leur run passe `failed` avec l'erreur `interrupted`.
+Elles tournent dans une boucle à part des voies de jobs : un job lent ne les retarde pas.
+
+- **Toutes les minutes** : les jobs `running` avec `locked_at < now() - interval '10 minutes'` passent `failed` (`jobs.error = 'interrupted'`), et leur run passe `failed`. `runs` n'a pas de colonne d'erreur : la cause est sur le job.
 - **Une fois par jour** : `DELETE FROM trigger_events WHERE received_at < now() - interval '30 days'`.
 
 ### Activer, désactiver, modifier un workflow
