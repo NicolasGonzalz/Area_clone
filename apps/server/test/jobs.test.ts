@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import type { PgInsertValue } from "drizzle-orm/pg-core";
 import { db, pool } from "../src/db/client.js";
 import { jobs, runs, serviceConnections, triggerEvents } from "../src/db/schema.js";
-import { JobError } from "../src/worker/errors.js";
+import { describeError, JobError } from "../src/worker/errors.js";
 import {
   claimNextJob, failInterruptedJobs, finishJob, processNextJob, purgeOldEvents, runJobLanes, type JobHandler,
 } from "../src/worker/jobs.js";
@@ -184,6 +184,18 @@ describe("erreurs d'un job", () => {
   it("retire le caractère NUL et tronque à 1000 caractères", async () => {
     expect((await failWith(new JobError("bad\u0000code"))).error).toBe("badcode");
     expect((await failWith(new JobError("x".repeat(5000)))).error).toHaveLength(1000);
+  });
+
+  it("une JobError sans code devient job_error, sans faire planter l'enregistrement", async () => {
+    expect((await failWith(new JobError(undefined as unknown as string))).error).toBe("job_error");
+    expect((await failWith(new JobError(""))).error).toBe("job_error");
+    expect((await failWith(new JobError("\u0000"))).error).toBe("job_error");
+    expect((await failWith(new JobError(42 as unknown as string))).error).toBe("job_error");
+  });
+
+  it("le log d'une JobError suit la même règle que le code stocké", () => {
+    expect(describeError(new JobError("gmail_unreachable"))).toBe("gmail_unreachable");
+    expect(describeError(new JobError(42 as unknown as string))).toBe("job_error");
   });
 
   it("un job qui échoue ferme son run resté running", async () => {

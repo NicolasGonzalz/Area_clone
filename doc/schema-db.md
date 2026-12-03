@@ -245,7 +245,7 @@ CREATE TABLE run_steps (
    - **Historique** : chaque nœud exécuté écrit un `run_steps` (`input`, `output`, `error`).
 3. Fin, en une transaction : `runs` (`success` ou `failed`), `jobs` (`done` ou `failed`) et `locked_at = NULL`. Le run s'arrête à la première étape en échec. La mise à jour du job ne s'applique que s'il est encore `running` avec le même `attempts` : un worker en retard n'écrase jamais une autre tentative. Un job `failed` ferme aussi son run s'il est resté `running`.
 
-**Code d'erreur du job** (`jobs.error`) : jamais le message brut d'une erreur, qui peut contenir la requête SQL et ses paramètres (un jeton, le contenu d'un mail). Seules les erreurs levées par notre code (`JobError`) gardent leur code ; une erreur de requête devient `database_error`, toute autre erreur `internal_error`.
+**Code d'erreur du job** (`jobs.error`) : jamais le message brut d'une erreur, qui peut contenir la requête SQL et ses paramètres (un jeton, le contenu d'un mail). Seules les erreurs levées par notre code (`JobError`) gardent leur code (`job_error` si ce code est vide) ; une erreur de requête devient `database_error`, toute autre erreur `internal_error`.
 
 **Parallélisme** : le worker fait tourner `WORKER_CONCURRENCY` voies indépendantes. Chaque voie enchaîne les jobs et attend `WORKER_INTERVAL_MS` quand la file est vide : un job lent n'occupe que sa voie. Une erreur de la base est journalisée et la voie réessaie, sans arrêter le worker ni les jobs des autres voies.
 
