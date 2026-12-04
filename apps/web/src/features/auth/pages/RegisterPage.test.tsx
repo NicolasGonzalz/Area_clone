@@ -6,13 +6,12 @@ import axe from 'axe-core'
 import { renderRoute } from '../../../test/renderRoute'
 import { server } from '../../../test/server'
 
-const registerUrl = '*/api/v1/auth/register'
+const registerUrl = '*/api/auth/register'
 
 type FillOptions = { password?: string; confirm?: string; acceptTerms?: boolean }
 
 async function fillForm({ password = 'a-long-password', confirm, acceptTerms = true }: FillOptions = {}) {
   const user = userEvent.setup()
-  await user.type(screen.getByRole('textbox', { name: "Nom d'utilisateur" }), 'lea.martin')
   await user.type(screen.getByRole('textbox', { name: 'Adresse email' }), 'lea@example.com')
   await user.type(screen.getByLabelText('Mot de passe'), password)
   await user.type(screen.getByLabelText('Confirme le mot de passe'), confirm ?? password)
@@ -47,14 +46,21 @@ describe('RegisterPage', () => {
   })
 
   it("annonce l'email de confirmation après la création", async () => {
-    server.use(http.post(registerUrl, () => new HttpResponse(null, { status: 201 })))
+    let body: unknown
+    server.use(
+      http.post(registerUrl, async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ id: '1', email: 'lea@example.com', email_verified: false, created_at: '2026-12-04T00:00:00Z' }, { status: 201 })
+      }),
+    )
     renderRoute('/register')
     await fillForm()
     expect(await screen.findByRole('status')).toHaveTextContent('Un email de confirmation a été envoyé à lea@example.com')
+    expect(body).toEqual({ email: 'lea@example.com', password: 'a-long-password' })
   })
 
   it('signale un compte déjà existant', async () => {
-    server.use(http.post(registerUrl, () => new HttpResponse(null, { status: 409 })))
+    server.use(http.post(registerUrl, () => HttpResponse.json({ error: 'email_taken', message: 'dev' }, { status: 409 })))
     renderRoute('/register')
     await fillForm()
     expect(await screen.findByRole('alert')).toHaveTextContent('déjà utilisé')

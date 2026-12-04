@@ -7,12 +7,13 @@ import TextField from '../../../shared/ui/TextField'
 import Button from '../../../shared/ui/Button'
 import Checkbox from '../../../shared/ui/Checkbox'
 import { ApiError } from '../../../shared/api/client'
-import { apiErrorMessage } from '../../../shared/api/errorMessage'
+import { apiErrorMessage, fieldErrors } from '../../../shared/api/errorMessage'
 import { paths } from '../../../app/paths'
 import { useRegister } from '../api/useRegister'
 import styles from './RegisterForm.module.css'
 
 const passwordMinLength = 12
+const passwordMaxLength = 128
 
 function registerErrorMessage(error: Error, t: TFunction) {
   if (error instanceof ApiError && error.status === 409) return t('auth.register.conflict')
@@ -29,10 +30,8 @@ export default function RegisterForm() {
     if (registerMutation.isPending) return
     const data = new FormData(event.currentTarget)
     registerMutation.mutate({
-      username: String(data.get('username')),
       email: String(data.get('email')),
       password: String(data.get('password')),
-      acceptedTerms: data.get('acceptedTerms') === 'on',
     })
   }
 
@@ -46,13 +45,12 @@ export default function RegisterForm() {
   }
 
   return (
-    <Form className={styles.form} onSubmit={onSubmit}>
+    <Form className={styles.form} onSubmit={onSubmit} validationErrors={fieldErrors(registerMutation.error, t)}>
       {registerMutation.error && (
         <p role="alert" className={styles.error}>
           {registerErrorMessage(registerMutation.error, t)}
         </p>
       )}
-      <TextField label={t('auth.register.username')} name="username" autoComplete="username" isRequired />
       <TextField label={t('auth.register.email')} name="email" type="email" autoComplete="email" isRequired />
       <TextField
         label={t('auth.register.password')}
@@ -61,6 +59,7 @@ export default function RegisterForm() {
         type="password"
         autoComplete="new-password"
         isRequired
+        maxLength={passwordMaxLength}
         value={password}
         onChange={setPassword}
         validate={(value) => (value.length < passwordMinLength ? t('validation.tooShort', { min: passwordMinLength }) : null)}

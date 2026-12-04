@@ -10,9 +10,10 @@ type Props = {
   text: string
   linkLabel: string
   linkHref: string
+  isLive?: boolean
 }
 
-export default function MessageLayout({ pageTitle, title, text, linkLabel, linkHref }: Props) {
+export default function MessageLayout({ pageTitle, title, text, linkLabel, linkHref, isLive = false }: Props) {
   usePageTitle(pageTitle)
 
   return (
@@ -20,7 +21,7 @@ export default function MessageLayout({ pageTitle, title, text, linkLabel, linkH
       <SiteHeader />
       <main className={styles.main}>
         <h1 className={styles.title}>{title}</h1>
-        <p className={styles.text}>{text}</p>
+        <p className={styles.text} role={isLive ? 'status' : undefined}>{text}</p>
         <Link href={linkHref} className={styles.link}>{linkLabel}</Link>
       </main>
       <SiteFooter />

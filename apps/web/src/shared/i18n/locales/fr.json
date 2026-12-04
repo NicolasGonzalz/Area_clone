@@ -3,21 +3,24 @@
     "appName": "AREA",
     "language": "Langue",
     "or": "ou",
-    "backToLogin": "Retour à la connexion"
+    "backToLogin": "Retour à la connexion",
+    "loading": "Chargement…",
+    "retry": "Réessayer"
   },
   "auth": {
     "login": {
       "pageTitle": "Connexion – AREA",
       "title": "Connecte-toi à tes automatisations",
       "subtitle": "Crée et pilote tes AREA depuis ton navigateur.",
-      "username": "Nom d'utilisateur",
       "password": "Mot de passe",
       "submit": "Se connecter",
       "google": "Continuer avec Google",
       "github": "Continuer avec GitHub",
       "noAccount": "Pas encore de compte ?",
       "register": "Créer un compte",
-      "invalidCredentials": "Identifiants incorrects."
+      "invalidCredentials": "Identifiants incorrects.",
+      "email": "Adresse email",
+      "emailNotVerified": "Ton adresse email n'est pas encore confirmée. Ouvre le lien reçu par mail, puis reconnecte-toi."
     },
     "preview": {
       "action": "Action",
@@ -29,7 +32,6 @@
       "pageTitle": "Créer un compte – AREA",
       "title": "Crée ton compte",
       "subtitle": "Un compte pour connecter tes services et créer tes AREA.",
-      "username": "Nom d'utilisateur",
       "email": "Adresse email",
       "password": "Mot de passe",
       "passwordHint": "Au moins {{min}} caractères.",
@@ -41,6 +43,15 @@
       "conflict": "Ce nom d'utilisateur ou cette adresse email est déjà utilisé.",
       "acceptTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité.",
       "acceptTermsRequired": "Tu dois accepter les conditions pour créer un compte."
+    },
+    "logout": "Se déconnecter",
+    "verifyEmail": {
+      "pageTitle": "Confirmation de l'email – AREA",
+      "title": "Confirmation de ton adresse email",
+      "pending": "Confirmation en cours…",
+      "success": "Ton adresse email est confirmée. Tu peux maintenant te connecter.",
+      "invalidLink": "Ce lien de confirmation n'est pas valide ou a expiré.",
+      "missingToken": "Ce lien de confirmation est incomplet. Ouvre le lien complet reçu par mail."
     }
   },
   "validation": {
@@ -48,13 +59,19 @@
     "email": "Entre une adresse email valide.",
     "format": "Le format n'est pas valide.",
     "tooShort": "Au moins {{min}} caractères.",
-    "passwordMismatch": "Les mots de passe ne correspondent pas."
+    "passwordMismatch": "Les mots de passe ne correspondent pas.",
+    "invalid": "Cette valeur n'est pas acceptée."
   },
   "errors": {
     "network": "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.",
     "tooManyRequests": "Trop de tentatives. Réessaie dans quelques instants.",
     "tooManyRequestsIn": "Trop de tentatives. Réessaie dans {{seconds}} s.",
-    "unknown": "Une erreur est survenue. Réessaie."
+    "unknown": "Une erreur est survenue. Réessaie.",
+    "codes": {
+      "invalid_request": "Certains champs ne sont pas valides. Vérifie-les et réessaie.",
+      "payload_too_large": "Les données envoyées sont trop volumineuses.",
+      "internal_error": "Le serveur a rencontré une erreur. Réessaie dans un moment."
+    }
   },
   "notFound": {
     "pageTitle": "Page introuvable – AREA",
@@ -172,5 +189,12 @@
         }
       ]
     }
+  },
+  "workflows": {
+    "pageTitle": "Mes workflows – AREA",
+    "title": "Mes workflows",
+    "empty": "Tu n'as encore aucun workflow.",
+    "enabled": "Activé",
+    "disabled": "Désactivé"
   }
 }
