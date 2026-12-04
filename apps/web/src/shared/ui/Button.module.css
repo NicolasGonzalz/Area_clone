@@ -12,6 +12,13 @@
   cursor: pointer;
 }
 
+.sm {
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
 .primary {
   border: none;
   background: var(--color-primary);

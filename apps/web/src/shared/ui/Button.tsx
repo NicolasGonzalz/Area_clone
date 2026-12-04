@@ -4,8 +4,9 @@ import styles from './Button.module.css'
 
 type Props = ButtonProps & {
   variant?: 'primary' | 'outline'
+  size?: 'md' | 'sm'
 }
 
-export default function Button({ variant = 'primary', ...props }: Props) {
-  return <AriaButton className={`${styles.button} ${styles[variant]}`} {...props} />
+export default function Button({ variant = 'primary', size = 'md', ...props }: Props) {
+  return <AriaButton className={`${styles.button} ${styles[variant]} ${styles[size]}`} {...props} />
 }
