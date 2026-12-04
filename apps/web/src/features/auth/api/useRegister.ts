@@ -1,15 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
 import { apiFetch } from '../../../shared/api/client'
+import type { components } from '../../../shared/api/schema'
 
-export type RegisterInput = {
-  username: string
-  email: string
-  password: string
-  acceptedTerms: boolean
-}
+type Credentials = components['schemas']['Credentials']
+type User = components['schemas']['User']
 
-function register(input: RegisterInput) {
-  return apiFetch<void>('/auth/register', { method: 'POST', body: JSON.stringify(input) })
+function register(input: Credentials) {
+  return apiFetch<User>('/auth/register', { method: 'POST', body: JSON.stringify(input) })
 }
 
 export function useRegister() {
