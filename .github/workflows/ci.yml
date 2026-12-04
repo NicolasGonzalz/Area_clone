@@ -15,7 +15,7 @@ jobs:
         run: echo "Lint / tests / build à brancher une fois les stacks choisies"
   mirror:
     name: Mirror to Epitech repository
-    needs: [checks, server]
+    needs: [checks, server, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -62,3 +62,28 @@ jobs:
       - run: npm run build
       - name: Build de l'image Docker
         run: docker build -t area-server .
+
+  web:
+    name: Web (lint, typecheck, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - name: Types à jour avec openapi.yaml
+        run: npm run gen:api && git diff --exit-code -- src/shared/api/schema.d.ts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run i18n:check
+      - run: npm test -- --run
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - name: Build de l'image Docker
+        run: docker build -t area-web .
