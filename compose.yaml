@@ -56,5 +56,13 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  web:
+    build: ./apps/web
+    ports:
+      - "8081:80"
+    restart: unless-stopped
+    depends_on:
+      - api
+
 volumes:
   postgres-data:
