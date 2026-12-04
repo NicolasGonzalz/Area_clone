@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "typecheck": "tsc -b --noEmit",
-    "i18n:check": "node scripts/compare-locale-keys.mjs src/shared/i18n/locales/fr.json src/shared/i18n/locales/en.json"
+    "i18n:check": "node scripts/compare-locale-keys.mjs src/shared/i18n/locales/fr.json src/shared/i18n/locales/en.json",
+    "gen:api": "npx --yes openapi-typescript@7.13.0 ../server/openapi.yaml -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
