@@ -1,12 +1,23 @@
 import type { TFunction } from 'i18next'
 import { ApiError, NetworkError } from './client'
 
+const translatedCodes = ['invalid_request', 'payload_too_large', 'internal_error']
+
 export function apiErrorMessage(error: Error, t: TFunction) {
   if (error instanceof NetworkError) return t('errors.network')
-  if (error instanceof ApiError && error.status === 429) {
+  if (!(error instanceof ApiError)) return t('errors.unknown')
+  if (error.status === 429) {
     return error.retryAfter
       ? t('errors.tooManyRequestsIn', { seconds: error.retryAfter })
       : t('errors.tooManyRequests')
   }
+  if (error.code && translatedCodes.includes(error.code)) return t(`errors.codes.${error.code}`)
   return t('errors.unknown')
+}
+
+export function fieldErrors(error: Error | null, t: TFunction) {
+  if (!(error instanceof ApiError)) return {}
+  return Object.fromEntries(
+    error.details.map((detail) => [detail.path.split(/[/.]/).pop() ?? detail.path, t('validation.invalid')]),
+  )
 }
