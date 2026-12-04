@@ -34,6 +34,7 @@ npm run dev       # http://localhost:5173
 | `npm run preview` | Sert le build de `dist/` en local |
 | `npm run lint` | ESLint sur tout le projet |
 | `npm run typecheck` | Vérifie les types TypeScript |
+| `npm run gen:api` | Régénère les types TypeScript depuis `apps/server/openapi.yaml` |
 | `npm run i18n:check` | Vérifie que `fr.json` et `en.json` ont exactement les mêmes clés |
 | `npm test` | Tests Vitest en mode surveillance (`npm test -- --run` pour un seul passage) |
 
@@ -54,7 +55,30 @@ src/
   test/           configuration des tests (MSW, rendu d'une route)
 ```
 
-L'adresse de l'API vient de `VITE_API_URL` (par défaut `/api/v1`, derrière le même domaine).
+L'adresse de l'API vient de `VITE_API_URL` (par défaut `/api`). En développement, Vite transmet `/api/...` au
+serveur sur `localhost:8080` en retirant `/api` (`API_PROXY_TARGET` pour changer l'adresse). En production,
+nginx fait la même chose vers le conteneur `api`.
+
+Les types des requêtes et réponses sont générés depuis le contrat dans `src/shared/api/schema.d.ts` : ne pas
+les écrire à la main, relancer `npm run gen:api` quand `openapi.yaml` change (la CI vérifie qu'ils sont à jour).
+
+### Connexion simulée (en attendant le back)
+
+Tant que `POST /auth/login` n'existe pas côté serveur, on peut se connecter avec n'importe quel email et mot
+de passe en créant `apps/web/.env.development.local` (ignoré par git) :
+
+```
+VITE_FAKE_AUTH=true
+```
+
+puis en relançant `npm run dev`. Le front crée alors une session factice sans appeler le serveur. Ce mode
+n'existe qu'avec `npm run dev` : il est retiré du build de production. Supprimer le fichier pour revenir au
+vrai serveur.
+
+## Avec Docker
+
+Depuis la racine du dépôt : `docker compose up --build`. Le site est sur http://localhost:8081, l'API sur
+http://localhost:8080.
 
 Une feature ne va pas chercher les fichiers internes d'une autre feature. Ce qui est partagé va dans `shared/`.
 
@@ -72,14 +96,18 @@ Une feature ne va pas chercher les fichiers internes d'une autre feature. Ce qui
 
 ## État actuel
 
-Le serveur n'existe pas encore : l'interface est préparée en attendant l'API.
+Le front suit le contrat `apps/server/openapi.yaml`. Côté serveur, seules `/health` et `/about.json` existent
+pour l'instant : les autres écrans afficheront une erreur tant que leurs routes ne sont pas codées.
 
-- Page de connexion : faite, en français et en anglais. Le formulaire appelle `POST /auth/login` et gère
-  les identifiants faux (401), le trop de tentatives (429 avec `Retry-After`) et le serveur injoignable.
-  Google et GitHub redirigent vers `/auth/google` et `/auth/github` du serveur.
-- Page d'inscription : faite. Le formulaire appelle `POST /auth/register`, vérifie la longueur (12 caractères,
-  à aligner sur la règle du serveur) et la confirmation du mot de passe, puis annonce l'email de confirmation.
-- Routes : `/` redirige vers `/login`, toute autre URL affiche la page 404.
-- Tests : connexion, inscription, langues, routes et accessibilité (axe), dans `features/auth/pages/*.test.tsx`.
-- Les routes de l'API sont provisoires : à aligner sur `openapi.yaml` dès qu'il existe.
+- Connexion par email et mot de passe (`POST /auth/login`), avec les erreurs du contrat : identifiants faux,
+  email non confirmé, trop de tentatives, champs refusés, serveur injoignable.
+- Le jeton de session reste en mémoire et part dans `Authorization: Bearer`. Recharger la page déconnecte
+  (choix à confirmer en équipe, SEC-AUTH).
+- Inscription (`POST /auth/register`) et confirmation de l'email sur `/verify-email?token=…`.
+  La case des conditions est obligatoire, mais n'est pas encore envoyée : le contrat n'a pas de champ pour elle.
+- Connexion Google et GitHub : le front demande l'URL au serveur (`/auth/oidc/{provider}/authorize`) puis y
+  redirige. Le contrat ne prévoit que `google` pour l'instant : `github` est à ajouter côté back. Le retour
+  vers le front reste à définir dans le contrat.
+- `/workflows` (connecté uniquement) : liste des workflows et déconnexion.
+- Pages légales, 404 et page d'erreur.
 - Builder, services, historique : à venir.
