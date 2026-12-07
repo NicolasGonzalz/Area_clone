@@ -536,7 +536,7 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             description: components["schemas"]["LocalizedText"];
             /** @description JSON Schema des champs de `config` ; le builder en déduit son formulaire. */
-            params: Record<string, never>;
+            params: Record<string, unknown>;
             /** @description Champs produits, utilisables par les étapes suivantes via `{{ key.champ }}`. */
             outputs: components["schemas"]["CatalogOutput"][];
         };
@@ -549,7 +549,7 @@ export interface components {
         /** @description Nom stable du nœud, utilisé dans les références `{{ key.champ }}`. `trigger` est réservé. */
         NodeKey: string;
         /** @description Paramètres du nœud, définis par le catalogue (`params`). Les valeurs texte peuvent contenir des `{{ key.champ }}`. */
-        NodeConfig: Record<string, never>;
+        NodeConfig: Record<string, unknown>;
         Trigger: {
             service: string;
             type: string;
@@ -629,8 +629,8 @@ export interface components {
             /** @enum {string} */
             status: "success" | "failed";
             /** @description Config du nœud après résolution des `{{ }}`. */
-            input: Record<string, never> | null;
-            output: Record<string, never> | null;
+            input: Record<string, unknown> | null;
+            output: Record<string, unknown> | null;
             error: string | null;
         };
         RunDetail: {
@@ -1368,7 +1368,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": Record<string, unknown>;
             };
         };
         responses: {

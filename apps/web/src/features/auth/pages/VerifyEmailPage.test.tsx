@@ -19,7 +19,7 @@ describe('VerifyEmailPage', () => {
 
     expect(await screen.findByText('Ton adresse email est confirmée. Tu peux maintenant te connecter.')).toBeInTheDocument()
     expect(tokens).toEqual([{ token: 'abc123' }])
-    expect(document.title).toBe("Confirmation de l'email – AREA")
+    expect(document.title).toBe("Confirmation de l'email - AREA")
   })
 
   it('explique un lien expiré ou invalide', async () => {

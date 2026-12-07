@@ -1,11 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import axe from 'axe-core'
 import { renderRoute } from '../../../test/renderRoute'
 import { server } from '../../../test/server'
-import { getSession } from '../../../shared/auth/session'
 import { redirectTo } from '../../../shared/lib/redirect'
 
 vi.mock('../../../shared/lib/redirect', () => ({ redirectTo: vi.fn() }))
@@ -25,7 +24,7 @@ describe('LoginPage', () => {
     const { router } = renderRoute('/')
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Connecte-toi à tes automatisations')
     expect(router.state.location.pathname).toBe('/login')
-    expect(document.title).toBe('Connexion – AREA')
+    expect(document.title).toBe('Connexion - AREA')
   })
 
   it('passe toute la page en anglais', async () => {
@@ -36,7 +35,7 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sign in to your automations')
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
-    expect(document.title).toBe('Sign in – AREA')
+    expect(document.title).toBe('Sign in - AREA')
   })
 
   it('affiche des messages traduits pour les champs vides', async () => {
@@ -93,74 +92,41 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de joindre le serveur.')
   })
 
-  it('garde la session, envoie le jeton et affiche les workflows', async () => {
-    let authorization: string | null = null
+  it('se connecte puis affiche les workflows', async () => {
+    let loggedIn = false
     server.use(
-      http.post(loginUrl, () => HttpResponse.json({ token: 'session-token', expires_at: '2099-01-01T00:00:00Z' })),
-      http.get('*/api/workflows', ({ request }) => {
-        authorization = request.headers.get('Authorization')
-        return HttpResponse.json([])
+      http.post(loginUrl, () => {
+        loggedIn = true
+        return new HttpResponse(null, { status: 204 })
       }),
+      http.get('*/api/me', () =>
+        loggedIn
+          ? HttpResponse.json({ id: 'u1', email: 'lea@example.com', email_verified: true, created_at: '2026-12-01T00:00:00Z' })
+          : HttpResponse.json(errorBody('unauthorized'), { status: 401 }),
+      ),
+      http.get('*/api/workflows', () => HttpResponse.json([])),
     )
     const { router } = renderRoute('/login')
     await submitLogin()
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/workflows'))
     expect(await screen.findByText("Tu n'as encore aucun workflow.")).toBeInTheDocument()
-    expect(authorization).toBe('Bearer session-token')
-    expect(getSession()?.token).toBe('session-token')
-  })
-
-  describe('connexion simulée (VITE_FAKE_AUTH)', () => {
-    afterEach(() => vi.unstubAllEnvs())
-
-    it('connecte sans appeler le serveur', async () => {
-      vi.stubEnv('VITE_FAKE_AUTH', 'true')
-      let called = false
-      server.use(
-        http.post(loginUrl, () => {
-          called = true
-          return HttpResponse.error()
-        }),
-        http.get('*/api/workflows', () => HttpResponse.json([])),
-      )
-      const { router } = renderRoute('/login')
-      await submitLogin()
-
-      await waitFor(() => expect(router.state.location.pathname).toBe('/workflows'))
-      expect(called).toBe(false)
-    })
   })
 
   it("redirige vers Google avec l'URL donnée par le serveur", async () => {
-    server.use(http.get('*/api/auth/oidc/google/authorize', () => HttpResponse.json({ url: 'https://accounts.google.com/o/oauth2/auth?x=1' })))
+    let query = ''
+    server.use(
+      http.get('*/api/auth/oidc/google/authorize', ({ request }) => {
+        query = new URL(request.url).search
+        return HttpResponse.json({ url: 'https://accounts.google.com/o/oauth2/auth?x=1' })
+      }),
+    )
     const user = userEvent.setup()
     renderRoute('/login')
     await user.click(screen.getByRole('button', { name: 'Continuer avec Google' }))
 
     await waitFor(() => expect(redirectTo).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/auth?x=1'))
-  })
-
-  it("redirige vers GitHub avec l'URL donnée par le serveur", async () => {
-    server.use(http.get('*/api/auth/oidc/github/authorize', () => HttpResponse.json({ url: 'https://github.com/login/oauth/authorize?x=1' })))
-    const user = userEvent.setup()
-    renderRoute('/login')
-    await user.click(screen.getByRole('button', { name: 'Continuer avec GitHub' }))
-
-    await waitFor(() => expect(redirectTo).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?x=1'))
-  })
-
-  it('affiche une erreur si le serveur refuse la connexion GitHub', async () => {
-    server.use(
-      http.get('*/api/auth/oidc/github/authorize', () =>
-        HttpResponse.json({ error: 'invalid_request', message: 'dev' }, { status: 400 }),
-      ),
-    )
-    const user = userEvent.setup()
-    renderRoute('/login')
-    await user.click(screen.getByRole('button', { name: 'Continuer avec GitHub' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Certains champs ne sont pas valides.')
+    expect(query).toBe('?client=web')
   })
 
   it("n'a pas de violation axe", async () => {
@@ -178,6 +144,7 @@ describe('Routes', () => {
   })
 
   it('renvoie vers la connexion si on ouvre les workflows sans être connecté', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.json(errorBody('unauthorized'), { status: 401 })))
     const { router } = renderRoute('/workflows')
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })

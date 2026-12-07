@@ -9,13 +9,12 @@
   },
   "auth": {
     "login": {
-      "pageTitle": "Connexion – AREA",
+      "pageTitle": "Connexion - AREA",
       "title": "Connecte-toi à tes automatisations",
       "subtitle": "Crée et pilote tes AREA depuis ton navigateur.",
       "password": "Mot de passe",
       "submit": "Se connecter",
       "google": "Continuer avec Google",
-      "github": "Continuer avec GitHub",
       "noAccount": "Pas encore de compte ?",
       "register": "Créer un compte",
       "invalidCredentials": "Identifiants incorrects.",
@@ -29,7 +28,7 @@
       "reactionExample": "Envoyer un message sur Discord"
     },
     "register": {
-      "pageTitle": "Créer un compte – AREA",
+      "pageTitle": "Créer un compte - AREA",
       "title": "Crée ton compte",
       "subtitle": "Un compte pour connecter tes services et créer tes AREA.",
       "email": "Adresse email",
@@ -46,12 +45,24 @@
     },
     "logout": "Se déconnecter",
     "verifyEmail": {
-      "pageTitle": "Confirmation de l'email – AREA",
+      "pageTitle": "Confirmation de l'email - AREA",
       "title": "Confirmation de ton adresse email",
       "pending": "Confirmation en cours…",
       "success": "Ton adresse email est confirmée. Tu peux maintenant te connecter.",
       "invalidLink": "Ce lien de confirmation n'est pas valide ou a expiré.",
       "missingToken": "Ce lien de confirmation est incomplet. Ouvre le lien complet reçu par mail."
+    },
+    "callback": {
+      "pageTitle": "Connexion - AREA",
+      "title": "Connexion",
+      "pending": "Connexion en cours…",
+      "errors": {
+        "access_denied": "La connexion a été annulée chez le fournisseur.",
+        "invalid_state": "Cette tentative de connexion a expiré ou n'a pas été lancée depuis ce navigateur. Recommence depuis la page de connexion.",
+        "terms_not_accepted": "Aucun compte n'existe encore pour cette adresse. Crée ton compte en acceptant les conditions d'utilisation.",
+        "email_taken": "Un compte existe déjà avec cette adresse email. Connecte-toi avec ton mot de passe.",
+        "unknown": "La connexion n'a pas abouti. Réessaie depuis la page de connexion."
+      }
     }
   },
   "validation": {
@@ -70,16 +81,18 @@
     "codes": {
       "invalid_request": "Certains champs ne sont pas valides. Vérifie-les et réessaie.",
       "payload_too_large": "Les données envoyées sont trop volumineuses.",
-      "internal_error": "Le serveur a rencontré une erreur. Réessaie dans un moment."
+      "internal_error": "Le serveur a rencontré une erreur. Réessaie dans un moment.",
+      "unsupported_media_type": "Le format des données envoyées n'est pas accepté.",
+      "invalid_origin": "La demande a été refusée pour des raisons de sécurité. Recharge la page et réessaie."
     }
   },
   "notFound": {
-    "pageTitle": "Page introuvable – AREA",
+    "pageTitle": "Page introuvable - AREA",
     "title": "Page introuvable",
     "text": "Cette page n'existe pas ou n'existe plus."
   },
   "error": {
-    "pageTitle": "Erreur – AREA",
+    "pageTitle": "Erreur - AREA",
     "title": "La page n'a pas pu s'afficher",
     "text": "Recharge la page ou reviens à la connexion."
   },
@@ -92,7 +105,7 @@
   "legal": {
     "updated": "Dernière mise à jour : 2 décembre 2026",
     "legalNotice": {
-      "pageTitle": "Mentions légales – AREA",
+      "pageTitle": "Mentions légales - AREA",
       "title": "Mentions légales",
       "sections": [
         {
@@ -114,7 +127,7 @@
       ]
     },
     "privacy": {
-      "pageTitle": "Confidentialité – AREA",
+      "pageTitle": "Confidentialité - AREA",
       "title": "Politique de confidentialité",
       "sections": [
         {
@@ -126,8 +139,8 @@
           "body": "Nom d'utilisateur, adresse email et mot de passe. Ils servent à créer ton compte, à te connecter et à t'envoyer l'email de confirmation. Le mot de passe n'est jamais conservé en clair."
         },
         {
-          "title": "Connexion avec Google ou GitHub",
-          "body": "Si tu te connectes avec Google ou GitHub, AREA reçoit ton identifiant chez ce fournisseur et ton adresse email. AREA ne reçoit jamais ton mot de passe Google ou GitHub."
+          "title": "Connexion avec Google",
+          "body": "Si tu te connectes avec Google, AREA reçoit ton identifiant Google et ton adresse email. AREA ne reçoit jamais ton mot de passe Google."
         },
         {
           "title": "Services connectés",
@@ -143,7 +156,7 @@
         },
         {
           "title": "Partage des données",
-          "body": "Uniquement avec les services que tu choisis : Google ou GitHub si tu les utilises pour te connecter, et chaque service que tu relies à une AREA. Rien n'est vendu ni utilisé à des fins publicitaires."
+          "body": "Uniquement avec les services que tu choisis : Google si tu l'utilises pour te connecter, et chaque service que tu relies à une AREA. Rien n'est vendu ni utilisé à des fins publicitaires."
         },
         {
           "title": "Durée de conservation",
@@ -156,7 +169,7 @@
       ]
     },
     "terms": {
-      "pageTitle": "Conditions d'utilisation – AREA",
+      "pageTitle": "Conditions d'utilisation - AREA",
       "title": "Conditions d'utilisation",
       "sections": [
         {
@@ -191,7 +204,7 @@
     }
   },
   "workflows": {
-    "pageTitle": "Mes workflows – AREA",
+    "pageTitle": "Mes workflows - AREA",
     "title": "Mes workflows",
     "empty": "Tu n'as encore aucun workflow.",
     "enabled": "Activé",

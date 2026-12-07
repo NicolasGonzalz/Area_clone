@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderRoute } from '../../../test/renderRoute'
 import { server } from '../../../test/server'
-import { getSession, setSession } from '../../../shared/auth/session'
 
 const workflowsUrl = '*/api/workflows'
 const workflow = {
@@ -14,9 +13,16 @@ const workflow = {
   created_at: '2026-12-04T00:00:00Z',
   trigger: { service: 'gmail', type: 'new_mail' },
 }
+const me = { id: 'u1', email: 'lea@example.com', email_verified: true, created_at: '2026-12-01T00:00:00Z' }
+const unauthorized = () => HttpResponse.json({ error: 'unauthorized', message: 'dev' }, { status: 401 })
+
+let loggedIn = true
 
 describe('WorkflowsPage', () => {
-  beforeEach(() => setSession({ token: 'session-token', expiresAt: '2099-01-01T00:00:00Z' }))
+  beforeEach(() => {
+    loggedIn = true
+    server.use(http.get('*/api/me', () => (loggedIn ? HttpResponse.json(me) : unauthorized())))
+  })
 
   it('liste les workflows avec leur état', async () => {
     server.use(http.get(workflowsUrl, () => HttpResponse.json([workflow])))
@@ -24,7 +30,7 @@ describe('WorkflowsPage', () => {
 
     expect(await screen.findByText('Mail vers Discord')).toBeInTheDocument()
     expect(screen.getByText('Activé')).toBeInTheDocument()
-    expect(document.title).toBe('Mes workflows – AREA')
+    expect(document.title).toBe('Mes workflows - AREA')
   })
 
   it('propose de réessayer quand le serveur est injoignable', async () => {
@@ -36,11 +42,15 @@ describe('WorkflowsPage', () => {
   })
 
   it('renvoie vers la connexion quand la session a expiré côté serveur', async () => {
-    server.use(http.get(workflowsUrl, () => HttpResponse.json({ error: 'unauthorized', message: 'dev' }, { status: 401 })))
+    server.use(
+      http.get(workflowsUrl, () => {
+        loggedIn = false
+        return unauthorized()
+      }),
+    )
     const { router } = renderRoute('/workflows')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
-    expect(getSession()).toBeNull()
   })
 
   it('se déconnecte', async () => {
@@ -49,6 +59,7 @@ describe('WorkflowsPage', () => {
       http.get(workflowsUrl, () => HttpResponse.json([])),
       http.post('*/api/auth/logout', () => {
         loggedOut = true
+        loggedIn = false
         return new HttpResponse(null, { status: 204 })
       }),
     )
@@ -58,6 +69,5 @@ describe('WorkflowsPage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(loggedOut).toBe(true)
-    expect(getSession()).toBeNull()
   })
 })
