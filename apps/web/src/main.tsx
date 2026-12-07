@@ -8,7 +8,10 @@ import '@fontsource/space-grotesk/700.css'
 import './shared/styles/tokens.css'
 import './shared/styles/reset.css'
 import './shared/i18n'
+import { initTheme } from './shared/theme/theme'
 import App from './app/App'
+
+initTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
