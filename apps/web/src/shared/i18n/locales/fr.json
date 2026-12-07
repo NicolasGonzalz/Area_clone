@@ -209,5 +209,14 @@
     "empty": "Tu n'as encore aucun workflow.",
     "enabled": "Activé",
     "disabled": "Désactivé"
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "workflows": "Mes AREA",
+    "services": "Services",
+    "settings": "Paramètres",
+    "home": "AREA, retour à Mes AREA",
+    "openMenu": "Menu",
+    "closeMenu": "Fermer le menu"
   }
 }
