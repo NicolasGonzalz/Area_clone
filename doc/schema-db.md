@@ -24,6 +24,8 @@ identifiants (`service = 'github'`, `type = 'new_issue'`) qui pointent vers lui.
 ```
 users ─┬─< sessions
        ├─< email_verifications
+       ├─< oauth_states          (login OIDC ou connexion de service en cours, quelques minutes)
+       ├─< oidc_exchange_codes   (code à usage unique du mobile)
        ├─< service_connections
        └─< workflows ─┬─< workflow_nodes ─┬── trigger_states        (trigger en polling)
                       │                    ├── webhook_subscriptions (trigger en webhook)
@@ -57,7 +59,10 @@ les `key`, donc les références ne pointent jamais vers le mauvais nœud.
 | Connexion révoquée | Refresh refusé → `service_connections.status = 'revoked'` et désactivation des workflows qui l'utilisent, dans la même transaction. | Un workflow ne doit pas échouer à chaque poll pendant des jours. |
 | Secrets | `access_token`, `refresh_token` et `webhook_subscriptions.secret` sont chiffrés (AES-256-GCM, clé en variable d'environnement). `extra` ne contient que des données non secrètes (ex. `guild_id` Discord). Les clés globales (bot Discord, OpenWeather) sont en variables d'environnement, jamais en base. | Ce qu'un dump de la base révèle est limité (SEC-CRYPTO). |
 | Services | 6 services : GitHub, Gmail, Google Calendar, Spotify, Discord (OAuth2) et Météo (clé API). Chacun a au moins une Action et une REAction. A = 7, R = 6. | Le sujet exige S ≥ 5 dont au moins la moitié en OAuth2, une Action et une REAction par service, et A + R ≥ 10. |
-| Identité | `oidc_provider` + `oidc_sub`, `email_verified_at`, tables `email_verifications` et `sessions`. | Le sujet demande un compte local confirmé et OIDC. Un `sub` n'est unique que chez son fournisseur. |
+| Identité | L'email sert de nom d'utilisateur. `oidc_provider` + `oidc_sub`, `email_verified_at`, tables `email_verifications` et `sessions`. | Le sujet demande une authentification locale (nom d'utilisateur et mot de passe) et OIDC. Un `sub` n'est unique que chez son fournisseur. |
+| Sessions | Jeton opaque haché dans `sessions`. **Web** : cookie `area_session` (HttpOnly, Secure, SameSite=Lax) + vérification de l'en-tête `Origin` sur POST/PUT/DELETE. **Mobile** : `Authorization: Bearer`. | Révocable immédiatement. Le cookie HttpOnly met le jeton hors de portée d'une faille XSS ; `Origin` protège du CSRF. |
+| Conditions d'utilisation | `users.terms_accepted_at` et `users.terms_version`, obligatoires. Case cochée à l'inscription, ou avant le bouton « Se connecter avec Google ». | Preuve RGPD : quand, et quelle version. Un compte ne peut pas exister sans conditions acceptées. |
+| Login OIDC | État en cours dans `oauth_states` (`state` haché, PKCE vers le fournisseur, `nonce`). L'adresse de retour est choisie par le serveur selon le client, jamais par l'appelant. **Web** : cookie temporaire qui lie le login au navigateur. **Mobile** : PKCE entre l'app et le serveur, puis code à usage unique (`oidc_exchange_codes`) échangé contre la session. | Callback non sollicité ou rejoué refusé, code intercepté inutilisable, aucune redirection ouverte, jeton jamais dans une URL (SEC-AUTH). |
 
 ## 4. SQL de référence
 
@@ -71,6 +76,8 @@ CREATE TYPE connection_status AS ENUM ('active', 'revoked');
 CREATE TYPE job_status        AS ENUM ('pending', 'running', 'done', 'failed');
 CREATE TYPE run_status        AS ENUM ('running', 'success', 'failed');
 CREATE TYPE step_status       AS ENUM ('success', 'failed');
+CREATE TYPE oauth_purpose     AS ENUM ('login', 'connection');
+CREATE TYPE client_kind       AS ENUM ('web', 'mobile');
 
 -- ===== Identité =====
 
@@ -81,6 +88,8 @@ CREATE TABLE users (
   password_hash     text,                        -- argon2id, NULL pour un compte OIDC
   oidc_provider     text,                        -- ex. 'google'
   oidc_sub          text,                        -- unique seulement chez son fournisseur
+  terms_accepted_at timestamptz NOT NULL,        -- preuve RGPD : date d'acceptation des conditions
+  terms_version     text NOT NULL,               -- et version acceptée
   created_at        timestamptz NOT NULL DEFAULT now(),
   UNIQUE (oidc_provider, oidc_sub),
   CHECK ((oidc_provider IS NULL) = (oidc_sub IS NULL)),
@@ -101,6 +110,38 @@ CREATE TABLE sessions (
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL
 );
+
+-- Login OIDC ou connexion d'un service en cours, entre /authorize et /callback (quelques minutes).
+CREATE TABLE oauth_states (
+  state_hash            text PRIMARY KEY,                      -- SHA-256 du `state` envoyé au fournisseur
+  purpose               oauth_purpose NOT NULL,
+  provider              text NOT NULL,                         -- 'google' (login) ou id du service (connexion)
+  client                client_kind NOT NULL,
+  code_verifier         text NOT NULL,                         -- PKCE entre le serveur et le fournisseur
+  nonce                 text,                                  -- OIDC : lie le jeton d'identité à cette demande
+  user_id               uuid REFERENCES users ON DELETE CASCADE,  -- connexion : qui connecte le service
+  accepted_terms        boolean NOT NULL DEFAULT false,        -- login : case cochée avant le bouton
+  browser_binding_hash  text,                                  -- web : hash du cookie temporaire de /authorize
+  client_code_challenge text,                                  -- mobile : PKCE entre l'app et le serveur
+  client_state          text,                                  -- mobile : state de l'app, renvoyé tel quel
+  expires_at            timestamptz NOT NULL,
+  CHECK ((purpose = 'connection') = (user_id IS NOT NULL)),
+  CHECK ((purpose = 'login') = (nonce IS NOT NULL)),
+  CHECK (purpose = 'login' OR NOT accepted_terms),
+  CHECK ((client = 'web') = (browser_binding_hash IS NOT NULL)),
+  CHECK ((client = 'mobile') = (client_code_challenge IS NOT NULL)),
+  CHECK (client = 'mobile' OR client_state IS NULL)
+);
+CREATE INDEX oauth_states_expires_at ON oauth_states (expires_at);
+
+-- Code à usage unique remis au mobile après un login OIDC, échangé contre une session (DELETE … RETURNING).
+CREATE TABLE oidc_exchange_codes (
+  code_hash      text PRIMARY KEY,
+  user_id        uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+  code_challenge text NOT NULL,                                -- n'accepte que le code_verifier correspondant
+  expires_at     timestamptz NOT NULL
+);
+CREATE INDEX oidc_exchange_codes_expires_at ON oidc_exchange_codes (expires_at);
 
 CREATE TABLE service_connections (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -255,12 +296,21 @@ Elles tournent dans une boucle à part des voies de jobs : un job lent ne les re
 
 - **Toutes les minutes** : les jobs `running` avec `locked_at < now() - interval '10 minutes'` passent `failed` (`jobs.error = 'interrupted'`), et leur run passe `failed`. `runs` n'a pas de colonne d'erreur : la cause est sur le job.
 - **Une fois par jour** : `DELETE FROM trigger_events WHERE received_at < now() - interval '30 days'`.
+- **À ajouter** : supprimer les lignes expirées de `oauth_states` et `oidc_exchange_codes` (`expires_at < now()`). Elles sont déjà refusées à l'usage ; la purge ne fait que libérer la place.
 
 ### Activer, désactiver, modifier un workflow
 
 - **Activer** : pour un trigger en webhook, création du webhook chez le service et ligne `webhook_subscriptions`. Pour un trigger en polling, ligne `trigger_states` avec `cursor = NULL`. Puis `enabled = true`. Si le webhook ne peut pas être créé, l'activation échoue entièrement.
 - **Désactiver** : suppression du webhook chez le service, des lignes `webhook_subscriptions` et `trigger_states`, puis `enabled = false`. Une réactivation repart d'un nouveau baseline.
 - **Modifier** : les nœuds sont mis à jour par `key` (ajout, modification, suppression). Changer le `service` ou le `type` du trigger est refusé : il faut créer un nouveau workflow.
+
+### Connexion d'un utilisateur
+
+- **Inscription locale** : `accepted_terms` doit valoir `true` ; le compte est créé avec `terms_accepted_at = now()` et la version courante des conditions, puis le mail de confirmation est envoyé.
+- **Login local** : web → `POST /auth/login` (cookie posé, jeton jamais dans la réponse) ; mobile → `POST /auth/token` (jeton dans la réponse).
+- **Login OIDC, web** : `/authorize?client=web` crée une ligne `oauth_states` et pose un cookie temporaire. Au callback, le `state` haché doit exister, ne pas être expiré, et correspondre au cookie du navigateur ; la ligne est supprimée (usage unique). Si le compte doit être créé, `accepted_terms` doit être vrai. Le cookie de session est posé, puis redirection vers le site.
+- **Login OIDC, mobile** : `/authorize?client=mobile&code_challenge=…` ; au callback, un code à usage unique est créé dans `oidc_exchange_codes` et l'app est renvoyée vers `area://auth/callback?code=…`. `POST /auth/oidc/exchange` supprime le code (`DELETE … RETURNING`) seulement s'il n'est pas expiré et si `SHA-256(code_verifier)` correspond, puis crée la session.
+- **Pas de liaison automatique** : un login OIDC dont l'email appartient déjà à un compte local est refusé (`email_taken`).
 
 ### Jetons OAuth2
 
@@ -281,6 +331,9 @@ désactivés, et l'étape échoue avec une erreur explicite.
 | Un job `running` a toujours un `locked_at` | refusé sinon |
 | La purge garde jobs et runs | après suppression de l'événement : job et run présents, `event_id` NULL |
 | Supprimer une réaction garde son historique | `run_steps` présent, `node_id` NULL, `node_key` et `service` conservés |
+| Un compte a toujours accepté les conditions | utilisateur sans `terms_accepted_at` refusé (07/12/2026) |
+| Un login web est lié au navigateur, un login mobile a son PKCE, une connexion de service a son utilisateur | les trois cas incomplets refusés (07/12/2026) |
+| Un code d'échange mobile ne sert qu'une fois | second `DELETE … RETURNING` : 0 ligne (07/12/2026) |
 
 **Vérifié par l'`api` à l'enregistrement** (workflow invalide refusé, rien n'est écrit) :
 

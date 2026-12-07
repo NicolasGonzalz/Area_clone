@@ -12,6 +12,8 @@ export const connectionStatus = pgEnum("connection_status", ["active", "revoked"
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const runStatus = pgEnum("run_status", ["running", "success", "failed"]);
 export const stepStatus = pgEnum("step_status", ["success", "failed"]);
+export const oauthPurpose = pgEnum("oauth_purpose", ["login", "connection"]);
+export const clientKind = pgEnum("client_kind", ["web", "mobile"]);
 
 // ===== Identité =====
 
@@ -22,6 +24,9 @@ export const users = pgTable("users", {
   passwordHash: text(),
   oidcProvider: text(),
   oidcSub: text(),
+  // Preuve RGPD : date et version des conditions d'utilisation acceptées (à l'inscription ou avant le login OIDC).
+  termsAcceptedAt: timestamp({ withTimezone: true }).notNull(),
+  termsVersion: text().notNull(),
   createdAt: createdAt(),
 }, (t) => [
   unique("users_oidc_identity").on(t.oidcProvider, t.oidcSub),
@@ -41,6 +46,40 @@ export const sessions = pgTable("sessions", {
   createdAt: createdAt(),
   expiresAt: timestamp({ withTimezone: true }).notNull(),
 });
+
+// Login OIDC ou connexion d'un service en cours, entre /authorize et /callback (valable quelques minutes).
+export const oauthStates = pgTable("oauth_states", {
+  stateHash: text().primaryKey(),                // SHA-256 du `state` envoyé au fournisseur
+  purpose: oauthPurpose().notNull(),
+  provider: text().notNull(),                    // 'google' pour un login, id du service pour une connexion
+  client: clientKind().notNull(),
+  codeVerifier: text().notNull(),                // PKCE entre le serveur et le fournisseur
+  nonce: text(),                                 // OIDC : lie le jeton d'identité à cette demande
+  userId: uuid().references(() => users.id, { onDelete: "cascade" }),   // connexion : qui connecte le service
+  acceptedTerms: boolean().notNull().default(false),                    // login : case cochée avant le bouton
+  browserBindingHash: text(),                    // web : hash du cookie temporaire posé à /authorize
+  clientCodeChallenge: text(),                   // mobile : PKCE entre l'application et le serveur
+  clientState: text(),                           // mobile : state de l'application, renvoyé tel quel
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+}, (t) => [
+  index("oauth_states_expires_at").on(t.expiresAt),
+  check("oauth_states_owner", sql`(${t.purpose} = 'connection') = (${t.userId} IS NOT NULL)`),
+  check("oauth_states_nonce", sql`(${t.purpose} = 'login') = (${t.nonce} IS NOT NULL)`),
+  check("oauth_states_terms_on_login", sql`${t.purpose} = 'login' OR NOT ${t.acceptedTerms}`),
+  check("oauth_states_web_binding", sql`(${t.client} = 'web') = (${t.browserBindingHash} IS NOT NULL)`),
+  check("oauth_states_mobile_pkce", sql`(${t.client} = 'mobile') = (${t.clientCodeChallenge} IS NOT NULL)`),
+  check("oauth_states_mobile_state", sql`${t.client} = 'mobile' OR ${t.clientState} IS NULL`),
+]);
+
+// Code à usage unique remis au mobile après un login OIDC, échangé contre une session (POST /auth/oidc/exchange).
+export const oidcExchangeCodes = pgTable("oidc_exchange_codes", {
+  codeHash: text().primaryKey(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  codeChallenge: text().notNull(),               // le code ne sert qu'avec le code_verifier correspondant
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+}, (t) => [
+  index("oidc_exchange_codes_expires_at").on(t.expiresAt),
+]);
 
 export const serviceConnections = pgTable("service_connections", {
   id: uuid().primaryKey().defaultRandom(),
