@@ -1,20 +1,37 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import cookie from "@fastify/cookie";
 import scalar from "@scalar/fastify-api-reference";
+import type { Mailer } from "../mail/mailer.js";
+import { createAuthenticate } from "./authenticate.js";
 import { openapiDocument } from "./contract.js";
 import { registerErrorHandlers } from "./errors.js";
 import { validatorCompiler } from "./validation.js";
 import { registerHealthRoutes } from "./routes/health.js";
-import { registerCatalogRoutes } from "./routes/catalog.js"; 
+import { registerCatalogRoutes } from "./routes/catalog.js";
+import { registerAuthRoutes, registerSessionRoutes } from "./routes/auth.js";
 
-export async function buildApp(): Promise<FastifyInstance> {
+export type AppConfig = {
+  mailer: Mailer;
+  webUrl: string; // adresse du front : liens envoyés par mail et seule Origin acceptée avec le cookie
+};
+
+export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
   app.setValidatorCompiler(validatorCompiler);
   registerErrorHandlers(app);
+  await app.register(cookie);
 
   // Documentation navigable du contrat.
   await app.register(scalar, { routePrefix: "/docs", configuration: { content: openapiDocument } });
 
   registerHealthRoutes(app);
   registerCatalogRoutes(app);
+  registerAuthRoutes(app, config);
+
+  // Toutes les routes enregistrées dans ce bloc exigent une session : le contrôle ne peut pas être oublié.
+  await app.register(async (authenticated) => {
+    authenticated.addHook("onRequest", createAuthenticate(config.webUrl));
+    registerSessionRoutes(authenticated);
+  });
   return app;
 }
