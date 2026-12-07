@@ -218,5 +218,37 @@
     "home": "AREA, back to My AREA",
     "openMenu": "Menu",
     "closeMenu": "Close menu"
+  },
+  "dashboard": {
+    "pageTitle": "My AREA - AREA",
+    "title": "My AREA",
+    "summary": "{{total}} workflows · {{active}} active",
+    "newWorkflow": "New AREA",
+    "runs7Days": "Runs (7 days)",
+    "successRate": "Success rate",
+    "connectedServices": "Connected services",
+    "toFix": "To fix",
+    "connectionRevoked": "{{service}}: access revoked",
+    "tableCaption": "List of my AREA",
+    "columns": {
+      "name": "Name",
+      "trigger": "Trigger",
+      "steps": "Steps",
+      "lastRun": "Last run",
+      "active": "Active",
+      "actions": "Actions"
+    },
+    "reactions_one": "{{count}} reaction",
+    "reactions_other": "{{count}} reactions",
+    "conditionAnd": "Condition + {{reactions}}",
+    "paused": "Paused",
+    "runStatus": {
+      "success": "Succeeded · {{time}}",
+      "failed": "Failed · {{time}}",
+      "running": "Running · {{time}}"
+    },
+    "toggle": "Enable “{{name}}”",
+    "edit": "Edit",
+    "editNamed": "Edit “{{name}}”"
   }
 }

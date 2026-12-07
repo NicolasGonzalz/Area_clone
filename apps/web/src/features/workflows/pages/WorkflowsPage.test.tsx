@@ -21,7 +21,11 @@ let loggedIn = true
 describe('WorkflowsPage', () => {
   beforeEach(() => {
     loggedIn = true
-    server.use(http.get('*/api/me', () => (loggedIn ? HttpResponse.json(me) : unauthorized())))
+    server.use(
+      http.get('*/api/me', () => (loggedIn ? HttpResponse.json(me) : unauthorized())),
+      http.get('*/api/about.json', () => HttpResponse.json({ catalog_version: 'test', services: [] })),
+      http.get('*/api/connections', () => HttpResponse.json([])),
+    )
   })
 
   it('liste les workflows avec leur état', async () => {
@@ -29,8 +33,37 @@ describe('WorkflowsPage', () => {
     renderRoute('/workflows')
 
     expect(await screen.findByText('Mail vers Discord')).toBeInTheDocument()
-    expect(screen.getByText('Activé')).toBeInTheDocument()
-    expect(document.title).toBe('Mes workflows - AREA')
+    expect(document.title).toBe('Mes AREA - AREA')
+  })
+
+  it("active une AREA avec l'interrupteur", async () => {
+    let enabledId = ''
+    server.use(
+      http.get(workflowsUrl, () => HttpResponse.json([{ ...workflow, enabled: false }])),
+      http.post('*/api/workflows/:id/enable', ({ params }) => {
+        enabledId = String(params.id)
+        return HttpResponse.json({ ...workflow, enabled: true })
+      }),
+    )
+    const user = userEvent.setup()
+    renderRoute('/workflows')
+    const toggle = await screen.findByRole('switch', { name: 'Activer « Mail vers Discord »' })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(enabledId).toBe(workflow.id)
+  })
+
+  it("signale un service dont l'accès est révoqué", async () => {
+    server.use(
+      http.get(workflowsUrl, () => HttpResponse.json([])),
+      http.get('*/api/connections', () =>
+        HttpResponse.json([{ service: 'google_drive', status: 'revoked', scopes: [], created_at: '2026-12-01T00:00:00Z' }]),
+      ),
+    )
+    renderRoute('/workflows')
+    expect(await screen.findByText('google_drive : accès révoqué')).toBeInTheDocument()
   })
 
   it('propose de réessayer quand le serveur est injoignable', async () => {
