@@ -1,0 +1,52 @@
+.canvas {
+  position: relative;
+  height: min(70dvh, 36rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.canvas :global(.react-flow) {
+  --xy-background-color: var(--color-bg);
+}
+
+.canvas :global(.react-flow__edge-path) {
+  stroke: var(--color-border-field);
+  stroke-width: 2;
+}
+
+.canvas :global(.flow-edge-add .react-flow__edge-path) {
+  stroke-dasharray: 6 4;
+}
+
+.canvas :global(.flow-edge-then .react-flow__edge-text) {
+  fill: var(--color-success);
+  font-weight: 700;
+}
+
+.canvas :global(.flow-edge-else .react-flow__edge-text) {
+  fill: var(--color-muted);
+  font-weight: 700;
+}
+
+.canvas :global(.react-flow__node) {
+  cursor: default;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .canvas {
+    flex: 1;
+    height: auto;
+    min-height: 28rem;
+  }
+}
