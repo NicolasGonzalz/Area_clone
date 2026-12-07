@@ -302,5 +302,111 @@
     "themeHelp": "« Système » suit le réglage de ton appareil.",
     "documents": "Documents",
     "documentsHelp": "Ce que AREA fait de tes données et les règles du service."
+  },
+  "builder": {
+    "pageTitleNew": "Nouvelle AREA - AREA",
+    "pageTitleEdit": "Modifier l'AREA - AREA",
+    "unsaved": "Tu as des modifications non enregistrées. Quitter quand même ?",
+    "header": {
+      "back": "Mes AREA",
+      "name": "Nom de l'AREA",
+      "namePlaceholder": "AREA sans nom",
+      "valid": "Workflow valide",
+      "issues_one": "{{count}} point à corriger",
+      "issues_other": "{{count}} points à corriger",
+      "save": "Enregistrer"
+    },
+    "locations": {
+      "steps": "la chaîne principale",
+      "then": "OUI",
+      "else": "NON"
+    },
+    "canvas": {
+      "title": "Étapes du workflow",
+      "chooseTrigger": "Choisir un déclencheur",
+      "addHere": "Ajouter une étape ({{location}})",
+      "conditionSummary": "Si {{ref}} {{operator}} « {{value}} »",
+      "conditionEmpty": "Condition à configurer",
+      "keyboardHelp": "Utilise Tab pour passer d’une étape à l’autre. Les boutons « + » ajoutent une étape, la liste des services s’ouvre à droite.",
+      "controls": "Contrôles du canvas",
+      "zoomIn": "Zoomer",
+      "zoomOut": "Dézoomer",
+      "fitView": "Tout afficher"
+    },
+    "operators": {
+      "equals": "est égal à",
+      "contains": "contient",
+      "greater_than": "est supérieur à",
+      "exists": "existe"
+    },
+    "node": {
+      "trigger": "Déclencheur",
+      "reaction": "Réaction",
+      "condition": "Condition",
+      "hasIssue": "À corriger",
+      "moveUp": "Déplacer {{key}} avant",
+      "moveDown": "Déplacer {{key}} après",
+      "remove": "Supprimer {{key}}"
+    },
+    "panel": {
+      "selected": "Étape sélectionnée · {{key}}",
+      "emptyTitle": "Aucune étape sélectionnée",
+      "emptyText": "Choisis une étape dans le workflow pour la configurer.",
+      "noParams": "Cette étape ne demande aucun paramètre.",
+      "values": "Valeurs disponibles",
+      "insertValue": "Insérer {{path}} dans « {{field}} »",
+      "valuesHelp": "Clic sur une valeur pour l'insérer dans « {{field}} ». Une clé non déclarée est refusée à l'enregistrement.",
+      "valuesPickField": "Clique d'abord dans un champ pour y insérer une valeur.",
+      "triggerLocked": "Le déclencheur ne peut pas être changé sur une AREA existante : crée une nouvelle AREA pour en utiliser un autre.",
+      "conditionHelp": "La condition envoie la suite du workflow dans la branche OUI ou NON.",
+      "conditionRef": "Valeur comparée",
+      "conditionOperator": "Comparaison",
+      "conditionValue": "Valeur attendue",
+      "choose": "Choisir…"
+    },
+    "issues": {
+      "title_one": "{{count}} point à corriger avant d’enregistrer :",
+      "title_other": "{{count}} points à corriger avant d’enregistrer :",
+      "noName": "Donne un nom à l'AREA.",
+      "noTrigger": "Choisis un déclencheur.",
+      "noReaction": "Ajoute au moins une réaction.",
+      "required": "{{key}} : le champ « {{field}} » est obligatoire.",
+      "unknownReference": "{{key}} : la valeur {{detail}} n’existe pas à cet endroit du workflow.",
+      "conditionRef": "{{key}} : choisis la valeur comparée.",
+      "conditionValue": "{{key}} : indique la valeur attendue.",
+      "server": "Le serveur a refusé : {{detail}}"
+    },
+    "announce": {
+      "added": "{{label}} ajouté dans {{location}}.",
+      "trigger": "Déclencheur choisi : {{label}}.",
+      "movedUp": "{{key}} déplacé avant.",
+      "movedDown": "{{key}} déplacé après.",
+      "removed": "{{key}} supprimé.",
+      "invalid_one": "{{count}} point à corriger.",
+      "invalid_other": "{{count}} points à corriger.",
+      "saved": "AREA enregistrée.",
+      "condition": "Condition ajoutée."
+    },
+    "picker": {
+      "triggerTitle": "Choisir un déclencheur",
+      "reactionTitle": "Ajouter dans {{location}}",
+      "close": "Fermer",
+      "search": "Rechercher un service…",
+      "allServices": "Tous les services",
+      "services_one": "{{count}} service disponible",
+      "services_other": "{{count}} services disponibles",
+      "actionsCount_one": "{{count}} déclencheur",
+      "actionsCount_other": "{{count}} déclencheurs",
+      "reactionsCount_one": "{{count}} réaction",
+      "reactionsCount_other": "{{count}} réactions",
+      "condition": "Condition (1 max)"
+    },
+    "delete": {
+      "open": "Supprimer l'AREA",
+      "title": "Supprimer « {{name}} » ?",
+      "warning": "L'AREA et son historique seront supprimés. Tu ne pourras pas annuler.",
+      "confirm": "Supprimer définitivement",
+      "cancel": "Annuler"
+    }
   }
 }
