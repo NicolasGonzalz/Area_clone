@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderRoute } from '../../../test/renderRoute'
 import { server } from '../../../test/server'
-import { getSession, setSession } from '../../../shared/auth/session'
 
 const workflowsUrl = '*/api/workflows'
 const workflow = {
@@ -14,17 +13,57 @@ const workflow = {
   created_at: '2026-12-04T00:00:00Z',
   trigger: { service: 'gmail', type: 'new_mail' },
 }
+const me = { id: 'u1', email: 'lea@example.com', email_verified: true, created_at: '2026-12-01T00:00:00Z' }
+const unauthorized = () => HttpResponse.json({ error: 'unauthorized', message: 'dev' }, { status: 401 })
+
+let loggedIn = true
 
 describe('WorkflowsPage', () => {
-  beforeEach(() => setSession({ token: 'session-token', expiresAt: '2099-01-01T00:00:00Z' }))
+  beforeEach(() => {
+    loggedIn = true
+    server.use(
+      http.get('*/api/me', () => (loggedIn ? HttpResponse.json(me) : unauthorized())),
+      http.get('*/api/about.json', () => HttpResponse.json({ catalog_version: 'test', services: [] })),
+      http.get('*/api/connections', () => HttpResponse.json([])),
+    )
+  })
 
   it('liste les workflows avec leur état', async () => {
     server.use(http.get(workflowsUrl, () => HttpResponse.json([workflow])))
     renderRoute('/workflows')
 
     expect(await screen.findByText('Mail vers Discord')).toBeInTheDocument()
-    expect(screen.getByText('Activé')).toBeInTheDocument()
-    expect(document.title).toBe('Mes workflows – AREA')
+    expect(document.title).toBe('Mes AREA - AREA')
+  })
+
+  it("active une AREA avec l'interrupteur", async () => {
+    let enabledId = ''
+    server.use(
+      http.get(workflowsUrl, () => HttpResponse.json([{ ...workflow, enabled: false }])),
+      http.post('*/api/workflows/:id/enable', ({ params }) => {
+        enabledId = String(params.id)
+        return HttpResponse.json({ ...workflow, enabled: true })
+      }),
+    )
+    const user = userEvent.setup()
+    renderRoute('/workflows')
+    const toggle = await screen.findByRole('switch', { name: 'Activer « Mail vers Discord »' })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(enabledId).toBe(workflow.id)
+  })
+
+  it("signale un service dont l'accès est révoqué", async () => {
+    server.use(
+      http.get(workflowsUrl, () => HttpResponse.json([])),
+      http.get('*/api/connections', () =>
+        HttpResponse.json([{ service: 'google_drive', status: 'revoked', scopes: [], created_at: '2026-12-01T00:00:00Z' }]),
+      ),
+    )
+    renderRoute('/workflows')
+    expect(await screen.findByText('google_drive : accès révoqué')).toBeInTheDocument()
   })
 
   it('propose de réessayer quand le serveur est injoignable', async () => {
@@ -36,11 +75,15 @@ describe('WorkflowsPage', () => {
   })
 
   it('renvoie vers la connexion quand la session a expiré côté serveur', async () => {
-    server.use(http.get(workflowsUrl, () => HttpResponse.json({ error: 'unauthorized', message: 'dev' }, { status: 401 })))
+    server.use(
+      http.get(workflowsUrl, () => {
+        loggedIn = false
+        return unauthorized()
+      }),
+    )
     const { router } = renderRoute('/workflows')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
-    expect(getSession()).toBeNull()
   })
 
   it('se déconnecte', async () => {
@@ -49,6 +92,7 @@ describe('WorkflowsPage', () => {
       http.get(workflowsUrl, () => HttpResponse.json([])),
       http.post('*/api/auth/logout', () => {
         loggedOut = true
+        loggedIn = false
         return new HttpResponse(null, { status: 204 })
       }),
     )
@@ -58,6 +102,5 @@ describe('WorkflowsPage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(loggedOut).toBe(true)
-    expect(getSession()).toBeNull()
   })
 })

@@ -8,7 +8,6 @@ import TextField from '../../../shared/ui/TextField'
 import Button from '../../../shared/ui/Button'
 import { ApiError } from '../../../shared/api/client'
 import { apiErrorMessage, fieldErrors } from '../../../shared/api/errorMessage'
-import { setSession } from '../../../shared/auth/session'
 import { paths } from '../../../app/paths'
 import { useLogin } from '../api/useLogin'
 import styles from './LoginForm.module.css'
@@ -37,10 +36,7 @@ export default function LoginForm() {
     loginMutation.mutate(
       { email: String(data.get('email')), password: String(data.get('password')) },
       {
-        onSuccess: (session) => {
-          setSession({ token: session.token, expiresAt: session.expires_at })
-          navigate(paths.workflows)
-        },
+        onSuccess: () => navigate(paths.workflows),
         onError: (error) => {
           if (error instanceof ApiError && error.status === 429 && error.retryAfter) blockFor(error.retryAfter)
         },

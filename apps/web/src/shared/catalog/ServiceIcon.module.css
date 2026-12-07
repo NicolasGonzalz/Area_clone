@@ -1,0 +1,35 @@
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-logo-bg);
+  color: var(--color-logo-fallback);
+}
+
+.md {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.md svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.lg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.lg svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.initials {
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}

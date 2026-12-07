@@ -1,6 +1,6 @@
-# AREA – client web
+# AREA - client web
 
-Client web d'AREA : connexion, gestion des services, builder de workflows et historique des exécutions.
+Client web d'AREA : connexion, gestion des services, builder de workflows et paramètres du compte.
 Il ne contient aucune logique métier et ne parle qu'au serveur, à travers le contrat `openapi.yaml`.
 
 Le choix de la stack est justifié dans [doc/selection-front-end.md](../../doc/selection-front-end.md).
@@ -15,7 +15,11 @@ Le choix de la stack est justifié dans [doc/selection-front-end.md](../../doc/s
 | Langues (fr, en) | i18next, react-i18next |
 | Appels API et cache | TanStack Query |
 | Navigation | React Router |
-| Styles | CSS Modules et tokens CSS |
+| Éditeur visuel du builder | React Flow (`@xyflow/react`) |
+| Styles | CSS Modules et tokens CSS (thème clair et sombre) |
+| Types de l'API | openapi-typescript, depuis `openapi.yaml` |
+| Tests | Vitest, Testing Library, MSW, axe-core |
+| Fausse API en développement | MSW |
 
 ## Lancer le projet
 
@@ -42,18 +46,27 @@ npm run dev       # http://localhost:5173
 
 ```
 src/
-  app/            point d'entrée, routes (paths.ts, routes.tsx), pages 404 et erreur
+  app/            point d'entrée, routes (paths.ts, routes.tsx), menu, accès connecté, pages 404 et erreur
   features/
-    auth/         connexion et inscription (pages/, components/, api/)
+    auth/         connexion, inscription, confirmation de l'email, paramètres, suppression du compte
+    builder/      éditeur de workflows (model/ testé sans interface, components/, api/)
+    legal/        mentions légales, confidentialité, conditions d'utilisation
+    services/     connexion et déconnexion des services
+    workflows/    liste « Mes AREA », activation, statistiques
+  mocks/          fausse API de développement (MSW), à supprimer quand le back est prêt
   shared/
-    api/          client HTTP (URL de base, délai max, erreurs) et messages d'erreur traduits
+    api/          client HTTP (URL de base, délai max, erreurs), types générés et messages d'erreur traduits
+    catalog/      catalogue des services (/about.json), connexions, logos
     i18n/         configuration i18next et traductions (locales/fr.json, locales/en.json)
     layouts/      mises en page communes
     lib/          petits hooks partagés (usePageTitle)
-    styles/       tokens.css (couleurs, tailles, espacements) et reset.css
-    ui/           composants génériques basés sur React Aria (Button, TextField…)
+    styles/       tokens.css (couleurs, tailles, espacements, thème sombre) et reset.css
+    theme/        choix du thème (système, clair, sombre)
+    ui/           composants génériques basés sur React Aria (Button, TextField...)
   test/           configuration des tests (MSW, rendu d'une route)
 ```
+
+Une feature ne va pas chercher les fichiers internes d'une autre feature. Ce qui est partagé va dans `shared/`.
 
 L'adresse de l'API vient de `VITE_API_URL` (par défaut `/api`). En développement, Vite transmet `/api/...` au
 serveur sur `localhost:8080` en retirant `/api` (`API_PROXY_TARGET` pour changer l'adresse). En production,
@@ -62,25 +75,28 @@ nginx fait la même chose vers le conteneur `api`.
 Les types des requêtes et réponses sont générés depuis le contrat dans `src/shared/api/schema.d.ts` : ne pas
 les écrire à la main, relancer `npm run gen:api` quand `openapi.yaml` change (la CI vérifie qu'ils sont à jour).
 
-### Connexion simulée (en attendant le back)
+### Fausse API de développement (en attendant le back)
 
-Tant que `POST /auth/login` n'existe pas côté serveur, on peut se connecter avec n'importe quel email et mot
-de passe en créant `apps/web/.env.development.local` (ignoré par git) :
+Tant que le serveur n'implémente pas les routes du contrat, on peut faire tourner tout le site avec une
+fausse API (MSW) en créant `apps/web/.env.development.local` (ignoré par git) :
 
 ```
-VITE_FAKE_AUTH=true
+VITE_MOCK_API=true
 ```
 
-puis en relançant `npm run dev`. Le front crée alors une session factice sans appeler le serveur. Ce mode
-n'existe qu'avec `npm run dev` : il est retiré du build de production. Supprimer le fichier pour revenir au
-vrai serveur.
+puis en relançant `npm run dev`. N'importe quel email et mot de passe permettent de se connecter, et les
+données viennent de `src/mocks/` (catalogue d'exemple, 4 AREA, services connectés). Ce mode n'existe
+qu'avec `npm run dev` : `src/mocks/` et le service worker sont absents du build de production. Supprimer le
+fichier pour revenir au vrai serveur.
+
+Les valeurs que le back ne fournit pas encore (statistiques sur 7 jours, nombre d'étapes, dernière exécution)
+sont dans `src/features/workflows/api/placeholders.ts`, marquées « À REMPLACER », et ne s'affichent qu'avec
+la fausse API.
 
 ## Avec Docker
 
 Depuis la racine du dépôt : `docker compose up --build`. Le site est sur http://localhost:8081, l'API sur
 http://localhost:8080.
-
-Une feature ne va pas chercher les fichiers internes d'une autre feature. Ce qui est partagé va dans `shared/`.
 
 ## Conventions
 
@@ -96,18 +112,22 @@ Une feature ne va pas chercher les fichiers internes d'une autre feature. Ce qui
 
 ## État actuel
 
-Le front suit le contrat `apps/server/openapi.yaml`. Côté serveur, seules `/health` et `/about.json` existent
-pour l'instant : les autres écrans afficheront une erreur tant que leurs routes ne sont pas codées.
+Le front suit le contrat `apps/server/openapi.yaml` (version 0.2.0). Côté serveur, seules `/health` et
+`/about.json` existent pour l'instant : utiliser la fausse API pour voir les autres écrans.
 
-- Connexion par email et mot de passe (`POST /auth/login`), avec les erreurs du contrat : identifiants faux,
-  email non confirmé, trop de tentatives, champs refusés, serveur injoignable.
-- Le jeton de session reste en mémoire et part dans `Authorization: Bearer`. Recharger la page déconnecte
-  (choix à confirmer en équipe, SEC-AUTH).
-- Inscription (`POST /auth/register`) et confirmation de l'email sur `/verify-email?token=…`.
-  La case des conditions est obligatoire, mais n'est pas encore envoyée : le contrat n'a pas de champ pour elle.
-- Connexion Google et GitHub : le front demande l'URL au serveur (`/auth/oidc/{provider}/authorize`) puis y
-  redirige. Le contrat ne prévoit que `google` pour l'instant : `github` est à ajouter côté back. Le retour
-  vers le front reste à définir dans le contrat.
-- `/workflows` (connecté uniquement) : liste des workflows et déconnexion.
-- Pages légales, 404 et page d'erreur.
-- Builder, services, historique : à venir.
+- Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
+  (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
+- Inscription avec acceptation des conditions (`accepted_terms`), confirmation de l'email sur `/verify-email`.
+- Connexion Google : `/auth/oidc/google/authorize?client=web`, puis retour sur `/auth/callback`.
+- Mes AREA (`/workflows`) : liste, activation, services révoqués. Services (`/services`) : connexion et
+  déconnexion. Paramètres (`/settings`) en trois onglets : compte, apparence (langue, thème clair / sombre),
+  confidentialité (documents légaux, suppression du compte).
+- Builder (`/workflows/new`, `/workflows/:id/edit`) : éditeur visuel en nœuds (React Flow), avec la liste de
+  tous les services du catalogue et leurs logos pour ajouter une étape. Déclencheur, réactions, une condition avec branches OUI /
+  NON, sans maximum de réactions. Les paramètres de chaque étape sont générés depuis le JSON Schema du
+  catalogue, et seules les valeurs des étapes précédentes sont proposées (`{{ trigger.title }}`…). Les erreurs
+  sont vérifiées avant l'envoi, puis celles du serveur (422) sont rattachées à la bonne étape. Tout se fait au
+  clavier : boutons pour déplacer ou supprimer une étape, annonces pour les lecteurs d'écran. L'AREA peut être
+  supprimée depuis l'en-tête du builder. Le modèle est dans
+  `src/features/builder/model/`, testé sans interface.
+- À venir : export et import (ENG-TEMPLATES).

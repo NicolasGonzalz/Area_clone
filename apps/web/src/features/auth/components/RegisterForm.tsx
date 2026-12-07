@@ -20,7 +20,12 @@ function registerErrorMessage(error: Error, t: TFunction) {
   return apiErrorMessage(error, t)
 }
 
-export default function RegisterForm() {
+type Props = {
+  acceptedTerms: boolean
+  onAcceptedTermsChange: (accepted: boolean) => void
+}
+
+export default function RegisterForm({ acceptedTerms, onAcceptedTermsChange }: Props) {
   const { t } = useTranslation()
   const registerMutation = useRegister()
   const [password, setPassword] = useState('')
@@ -32,7 +37,7 @@ export default function RegisterForm() {
     registerMutation.mutate({
       email: String(data.get('email')),
       password: String(data.get('password')),
-      accepted_terms: true, // la case est obligatoire (isRequired) : le formulaire ne part pas sans elle
+      accepted_terms: true,
     })
   }
 
@@ -75,8 +80,9 @@ export default function RegisterForm() {
       />
       <Checkbox
         name="acceptedTerms"
-        value="on"
         isRequired
+        isSelected={acceptedTerms}
+        onChange={onAcceptedTermsChange}
         label={t('auth.register.acceptTerms')}
         requiredMessage={t('auth.register.acceptTermsRequired')}
         description={

@@ -9,13 +9,12 @@
   },
   "auth": {
     "login": {
-      "pageTitle": "Connexion – AREA",
+      "pageTitle": "Connexion - AREA",
       "title": "Connecte-toi à tes automatisations",
       "subtitle": "Crée et pilote tes AREA depuis ton navigateur.",
       "password": "Mot de passe",
       "submit": "Se connecter",
       "google": "Continuer avec Google",
-      "github": "Continuer avec GitHub",
       "noAccount": "Pas encore de compte ?",
       "register": "Créer un compte",
       "invalidCredentials": "Identifiants incorrects.",
@@ -29,7 +28,7 @@
       "reactionExample": "Envoyer un message sur Discord"
     },
     "register": {
-      "pageTitle": "Créer un compte – AREA",
+      "pageTitle": "Créer un compte - AREA",
       "title": "Crée ton compte",
       "subtitle": "Un compte pour connecter tes services et créer tes AREA.",
       "email": "Adresse email",
@@ -46,12 +45,24 @@
     },
     "logout": "Se déconnecter",
     "verifyEmail": {
-      "pageTitle": "Confirmation de l'email – AREA",
+      "pageTitle": "Confirmation de l'email - AREA",
       "title": "Confirmation de ton adresse email",
       "pending": "Confirmation en cours…",
       "success": "Ton adresse email est confirmée. Tu peux maintenant te connecter.",
       "invalidLink": "Ce lien de confirmation n'est pas valide ou a expiré.",
       "missingToken": "Ce lien de confirmation est incomplet. Ouvre le lien complet reçu par mail."
+    },
+    "callback": {
+      "pageTitle": "Connexion - AREA",
+      "title": "Connexion",
+      "pending": "Connexion en cours…",
+      "errors": {
+        "access_denied": "La connexion a été annulée chez le fournisseur.",
+        "invalid_state": "Cette tentative de connexion a expiré ou n'a pas été lancée depuis ce navigateur. Recommence depuis la page de connexion.",
+        "terms_not_accepted": "Aucun compte n'existe encore pour cette adresse. Crée ton compte en acceptant les conditions d'utilisation.",
+        "email_taken": "Un compte existe déjà avec cette adresse email. Connecte-toi avec ton mot de passe.",
+        "unknown": "La connexion n'a pas abouti. Réessaie depuis la page de connexion."
+      }
     }
   },
   "validation": {
@@ -70,16 +81,18 @@
     "codes": {
       "invalid_request": "Certains champs ne sont pas valides. Vérifie-les et réessaie.",
       "payload_too_large": "Les données envoyées sont trop volumineuses.",
-      "internal_error": "Le serveur a rencontré une erreur. Réessaie dans un moment."
+      "internal_error": "Le serveur a rencontré une erreur. Réessaie dans un moment.",
+      "unsupported_media_type": "Le format des données envoyées n'est pas accepté.",
+      "invalid_origin": "La demande a été refusée pour des raisons de sécurité. Recharge la page et réessaie."
     }
   },
   "notFound": {
-    "pageTitle": "Page introuvable – AREA",
+    "pageTitle": "Page introuvable - AREA",
     "title": "Page introuvable",
     "text": "Cette page n'existe pas ou n'existe plus."
   },
   "error": {
-    "pageTitle": "Erreur – AREA",
+    "pageTitle": "Erreur - AREA",
     "title": "La page n'a pas pu s'afficher",
     "text": "Recharge la page ou reviens à la connexion."
   },
@@ -92,7 +105,7 @@
   "legal": {
     "updated": "Dernière mise à jour : 2 décembre 2026",
     "legalNotice": {
-      "pageTitle": "Mentions légales – AREA",
+      "pageTitle": "Mentions légales - AREA",
       "title": "Mentions légales",
       "sections": [
         {
@@ -114,7 +127,7 @@
       ]
     },
     "privacy": {
-      "pageTitle": "Confidentialité – AREA",
+      "pageTitle": "Confidentialité - AREA",
       "title": "Politique de confidentialité",
       "sections": [
         {
@@ -126,8 +139,8 @@
           "body": "Nom d'utilisateur, adresse email et mot de passe. Ils servent à créer ton compte, à te connecter et à t'envoyer l'email de confirmation. Le mot de passe n'est jamais conservé en clair."
         },
         {
-          "title": "Connexion avec Google ou GitHub",
-          "body": "Si tu te connectes avec Google ou GitHub, AREA reçoit ton identifiant chez ce fournisseur et ton adresse email. AREA ne reçoit jamais ton mot de passe Google ou GitHub."
+          "title": "Connexion avec Google",
+          "body": "Si tu te connectes avec Google, AREA reçoit ton identifiant Google et ton adresse email. AREA ne reçoit jamais ton mot de passe Google."
         },
         {
           "title": "Services connectés",
@@ -143,7 +156,7 @@
         },
         {
           "title": "Partage des données",
-          "body": "Uniquement avec les services que tu choisis : Google ou GitHub si tu les utilises pour te connecter, et chaque service que tu relies à une AREA. Rien n'est vendu ni utilisé à des fins publicitaires."
+          "body": "Uniquement avec les services que tu choisis : Google si tu l'utilises pour te connecter, et chaque service que tu relies à une AREA. Rien n'est vendu ni utilisé à des fins publicitaires."
         },
         {
           "title": "Durée de conservation",
@@ -156,7 +169,7 @@
       ]
     },
     "terms": {
-      "pageTitle": "Conditions d'utilisation – AREA",
+      "pageTitle": "Conditions d'utilisation - AREA",
       "title": "Conditions d'utilisation",
       "sections": [
         {
@@ -191,10 +204,209 @@
     }
   },
   "workflows": {
-    "pageTitle": "Mes workflows – AREA",
+    "pageTitle": "Mes workflows - AREA",
     "title": "Mes workflows",
     "empty": "Tu n'as encore aucun workflow.",
     "enabled": "Activé",
     "disabled": "Désactivé"
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "workflows": "Mes AREA",
+    "services": "Services",
+    "settings": "Paramètres",
+    "home": "AREA, retour à Mes AREA",
+    "openMenu": "Menu",
+    "closeMenu": "Fermer le menu"
+  },
+  "dashboard": {
+    "pageTitle": "Mes AREA - AREA",
+    "title": "Mes AREA",
+    "summary": "{{total}} workflows · {{active}} actifs",
+    "newWorkflow": "Nouvelle AREA",
+    "runs7Days": "Exécutions (7 j)",
+    "successRate": "Taux de réussite",
+    "connectedServices": "Services connectés",
+    "toFix": "À corriger",
+    "connectionRevoked": "{{service}} : accès révoqué",
+    "tableCaption": "Liste de mes AREA",
+    "columns": {
+      "name": "Nom",
+      "trigger": "Déclencheur",
+      "steps": "Étapes",
+      "lastRun": "Dernière exécution",
+      "active": "Active",
+      "actions": "Actions"
+    },
+    "reactions_one": "{{count}} réaction",
+    "reactions_other": "{{count}} réactions",
+    "conditionAnd": "Condition + {{reactions}}",
+    "paused": "En pause",
+    "runStatus": {
+      "success": "Réussie · {{time}}",
+      "failed": "Échouée · {{time}}",
+      "running": "En cours · {{time}}"
+    },
+    "toggle": "Activer « {{name}} »",
+    "edit": "Modifier",
+    "editNamed": "Modifier « {{name}} »"
+  },
+  "services": {
+    "pageTitle": "Services - AREA",
+    "title": "Services",
+    "subtitle": "Connecte les services que tes AREA peuvent utiliser.",
+    "empty": "Aucun service n'est disponible pour l'instant.",
+    "status": {
+      "active": "Connecté",
+      "revoked": "Accès révoqué, reconnecte-le",
+      "notConnected": "Non connecté",
+      "builtIn": "Aucune connexion nécessaire"
+    },
+    "counts": "{{actions}} action(s) · {{reactions}} réaction(s)",
+    "connect": "Connecter",
+    "reconnect": "Reconnecter",
+    "disconnect": "Déconnecter",
+    "connectNamed": "Connecter {{name}}",
+    "disconnectNamed": "Déconnecter {{name}}"
+  },
+  "settings": {
+    "pageTitle": "Paramètres - AREA",
+    "title": "Paramètres",
+    "email": "Adresse email",
+    "memberSince": "Membre depuis",
+    "language": "Langue",
+    "session": "Session",
+    "theme": "Thème",
+    "themes": {
+      "system": "Système",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "deleteAccount": {
+      "heading": "Supprimer mon compte",
+      "text": "Tes AREA, ton historique et les accès à tes services connectés seront supprimés. Cette action est définitive.",
+      "open": "Supprimer mon compte",
+      "title": "Supprimer ton compte ?",
+      "warning": "Toutes tes données seront effacées et les accès à tes services seront révoqués. Tu ne pourras pas annuler.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer définitivement"
+    },
+    "tabsLabel": "Catégories de paramètres",
+    "tabs": {
+      "account": "Compte",
+      "appearance": "Apparence",
+      "privacy": "Confidentialité"
+    },
+    "sessionHelp": "Ferme ta session sur cet appareil.",
+    "languageHelp": "Langue de l'interface.",
+    "themeHelp": "« Système » suit le réglage de ton appareil.",
+    "documents": "Documents",
+    "documentsHelp": "Ce que AREA fait de tes données et les règles du service."
+  },
+  "builder": {
+    "pageTitleNew": "Nouvelle AREA - AREA",
+    "pageTitleEdit": "Modifier l'AREA - AREA",
+    "unsaved": "Tu as des modifications non enregistrées. Quitter quand même ?",
+    "header": {
+      "back": "Mes AREA",
+      "name": "Nom de l'AREA",
+      "namePlaceholder": "AREA sans nom",
+      "valid": "Workflow valide",
+      "issues_one": "{{count}} point à corriger",
+      "issues_other": "{{count}} points à corriger",
+      "save": "Enregistrer"
+    },
+    "locations": {
+      "steps": "la chaîne principale",
+      "then": "OUI",
+      "else": "NON"
+    },
+    "canvas": {
+      "title": "Étapes du workflow",
+      "chooseTrigger": "Choisir un déclencheur",
+      "addHere": "Ajouter une étape ({{location}})",
+      "conditionSummary": "Si {{ref}} {{operator}} « {{value}} »",
+      "conditionEmpty": "Condition à configurer",
+      "keyboardHelp": "Utilise Tab pour passer d’une étape à l’autre. Les boutons « + » ajoutent une étape, la liste des services s’ouvre à droite.",
+      "controls": "Contrôles du canvas",
+      "zoomIn": "Zoomer",
+      "zoomOut": "Dézoomer",
+      "fitView": "Tout afficher"
+    },
+    "operators": {
+      "equals": "est égal à",
+      "contains": "contient",
+      "greater_than": "est supérieur à",
+      "exists": "existe"
+    },
+    "node": {
+      "trigger": "Déclencheur",
+      "reaction": "Réaction",
+      "condition": "Condition",
+      "hasIssue": "À corriger",
+      "moveUp": "Déplacer {{key}} avant",
+      "moveDown": "Déplacer {{key}} après",
+      "remove": "Supprimer {{key}}"
+    },
+    "panel": {
+      "selected": "Étape sélectionnée · {{key}}",
+      "emptyTitle": "Aucune étape sélectionnée",
+      "emptyText": "Choisis une étape dans le workflow pour la configurer.",
+      "noParams": "Cette étape ne demande aucun paramètre.",
+      "values": "Valeurs disponibles",
+      "insertValue": "Insérer {{path}} dans « {{field}} »",
+      "valuesHelp": "Clic sur une valeur pour l'insérer dans « {{field}} ». Une clé non déclarée est refusée à l'enregistrement.",
+      "valuesPickField": "Clique d'abord dans un champ pour y insérer une valeur.",
+      "triggerLocked": "Le déclencheur ne peut pas être changé sur une AREA existante : crée une nouvelle AREA pour en utiliser un autre.",
+      "conditionHelp": "La condition envoie la suite du workflow dans la branche OUI ou NON.",
+      "conditionRef": "Valeur comparée",
+      "conditionOperator": "Comparaison",
+      "conditionValue": "Valeur attendue",
+      "choose": "Choisir…"
+    },
+    "issues": {
+      "title_one": "{{count}} point à corriger avant d’enregistrer :",
+      "title_other": "{{count}} points à corriger avant d’enregistrer :",
+      "noName": "Donne un nom à l'AREA.",
+      "noTrigger": "Choisis un déclencheur.",
+      "noReaction": "Ajoute au moins une réaction.",
+      "required": "{{key}} : le champ « {{field}} » est obligatoire.",
+      "unknownReference": "{{key}} : la valeur {{detail}} n’existe pas à cet endroit du workflow.",
+      "conditionRef": "{{key}} : choisis la valeur comparée.",
+      "conditionValue": "{{key}} : indique la valeur attendue.",
+      "server": "Le serveur a refusé : {{detail}}"
+    },
+    "announce": {
+      "added": "{{label}} ajouté dans {{location}}.",
+      "trigger": "Déclencheur choisi : {{label}}.",
+      "movedUp": "{{key}} déplacé avant.",
+      "movedDown": "{{key}} déplacé après.",
+      "removed": "{{key}} supprimé.",
+      "invalid_one": "{{count}} point à corriger.",
+      "invalid_other": "{{count}} points à corriger.",
+      "saved": "AREA enregistrée.",
+      "condition": "Condition ajoutée."
+    },
+    "picker": {
+      "triggerTitle": "Choisir un déclencheur",
+      "reactionTitle": "Ajouter dans {{location}}",
+      "close": "Fermer",
+      "search": "Rechercher un service…",
+      "allServices": "Tous les services",
+      "services_one": "{{count}} service disponible",
+      "services_other": "{{count}} services disponibles",
+      "actionsCount_one": "{{count}} déclencheur",
+      "actionsCount_other": "{{count}} déclencheurs",
+      "reactionsCount_one": "{{count}} réaction",
+      "reactionsCount_other": "{{count}} réactions",
+      "condition": "Condition (1 max)"
+    },
+    "delete": {
+      "open": "Supprimer l'AREA",
+      "title": "Supprimer « {{name}} » ?",
+      "warning": "L'AREA et son historique seront supprimés. Tu ne pourras pas annuler.",
+      "confirm": "Supprimer définitivement",
+      "cancel": "Annuler"
+    }
   }
 }

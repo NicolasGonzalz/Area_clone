@@ -9,13 +9,12 @@
   },
   "auth": {
     "login": {
-      "pageTitle": "Sign in – AREA",
+      "pageTitle": "Sign in - AREA",
       "title": "Sign in to your automations",
       "subtitle": "Build and run your AREA from your browser.",
       "password": "Password",
       "submit": "Sign in",
       "google": "Continue with Google",
-      "github": "Continue with GitHub",
       "noAccount": "No account yet?",
       "register": "Create an account",
       "invalidCredentials": "Incorrect username or password.",
@@ -29,7 +28,7 @@
       "reactionExample": "Send a message on Discord"
     },
     "register": {
-      "pageTitle": "Create an account – AREA",
+      "pageTitle": "Create an account - AREA",
       "title": "Create your account",
       "subtitle": "One account to connect your services and build your AREA.",
       "email": "Email address",
@@ -46,12 +45,24 @@
     },
     "logout": "Sign out",
     "verifyEmail": {
-      "pageTitle": "Email confirmation – AREA",
+      "pageTitle": "Email confirmation - AREA",
       "title": "Confirming your email address",
       "pending": "Confirming…",
       "success": "Your email address is confirmed. You can now sign in.",
       "invalidLink": "This confirmation link is invalid or has expired.",
       "missingToken": "This confirmation link is incomplete. Open the full link from the email."
+    },
+    "callback": {
+      "pageTitle": "Sign in - AREA",
+      "title": "Sign in",
+      "pending": "Signing you in…",
+      "errors": {
+        "access_denied": "Sign-in was cancelled at the provider.",
+        "invalid_state": "This sign-in attempt expired or was not started from this browser. Start again from the sign-in page.",
+        "terms_not_accepted": "No account exists yet for this address. Create your account and accept the terms of use.",
+        "email_taken": "An account already exists with this email address. Sign in with your password.",
+        "unknown": "Sign-in did not complete. Try again from the sign-in page."
+      }
     }
   },
   "validation": {
@@ -70,16 +81,18 @@
     "codes": {
       "invalid_request": "Some fields are not valid. Check them and try again.",
       "payload_too_large": "The data sent is too large.",
-      "internal_error": "The server ran into an error. Try again in a moment."
+      "internal_error": "The server ran into an error. Try again in a moment.",
+      "unsupported_media_type": "The format of the data sent is not accepted.",
+      "invalid_origin": "The request was refused for security reasons. Reload the page and try again."
     }
   },
   "notFound": {
-    "pageTitle": "Page not found – AREA",
+    "pageTitle": "Page not found - AREA",
     "title": "Page not found",
     "text": "This page does not exist or no longer exists."
   },
   "error": {
-    "pageTitle": "Error – AREA",
+    "pageTitle": "Error - AREA",
     "title": "This page could not be displayed",
     "text": "Reload the page or go back to sign in."
   },
@@ -92,7 +105,7 @@
   "legal": {
     "updated": "Last updated: December 2, 2026",
     "legalNotice": {
-      "pageTitle": "Legal notice – AREA",
+      "pageTitle": "Legal notice - AREA",
       "title": "Legal notice",
       "sections": [
         {
@@ -114,7 +127,7 @@
       ]
     },
     "privacy": {
-      "pageTitle": "Privacy – AREA",
+      "pageTitle": "Privacy - AREA",
       "title": "Privacy policy",
       "sections": [
         {
@@ -126,8 +139,8 @@
           "body": "Username, email address and password. They are used to create your account, sign you in and send you the confirmation email. Your password is never stored in plain text."
         },
         {
-          "title": "Signing in with Google or GitHub",
-          "body": "If you sign in with Google or GitHub, AREA receives your identifier at that provider and your email address. AREA never receives your Google or GitHub password."
+          "title": "Signing in with Google",
+          "body": "If you sign in with Google, AREA receives your Google identifier and your email address. AREA never receives your Google password."
         },
         {
           "title": "Connected services",
@@ -143,7 +156,7 @@
         },
         {
           "title": "Data sharing",
-          "body": "Only with the services you choose: Google or GitHub if you use them to sign in, and each service you link to an AREA. Nothing is sold or used for advertising."
+          "body": "Only with the services you choose: Google if you use it to sign in, and each service you link to an AREA. Nothing is sold or used for advertising."
         },
         {
           "title": "Retention",
@@ -156,7 +169,7 @@
       ]
     },
     "terms": {
-      "pageTitle": "Terms of use – AREA",
+      "pageTitle": "Terms of use - AREA",
       "title": "Terms of use",
       "sections": [
         {
@@ -191,10 +204,209 @@
     }
   },
   "workflows": {
-    "pageTitle": "My workflows – AREA",
+    "pageTitle": "My workflows - AREA",
     "title": "My workflows",
     "empty": "You don't have any workflow yet.",
     "enabled": "Enabled",
     "disabled": "Disabled"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "workflows": "My AREA",
+    "services": "Services",
+    "settings": "Settings",
+    "home": "AREA, back to My AREA",
+    "openMenu": "Menu",
+    "closeMenu": "Close menu"
+  },
+  "dashboard": {
+    "pageTitle": "My AREA - AREA",
+    "title": "My AREA",
+    "summary": "{{total}} workflows · {{active}} active",
+    "newWorkflow": "New AREA",
+    "runs7Days": "Runs (7 days)",
+    "successRate": "Success rate",
+    "connectedServices": "Connected services",
+    "toFix": "To fix",
+    "connectionRevoked": "{{service}}: access revoked",
+    "tableCaption": "List of my AREA",
+    "columns": {
+      "name": "Name",
+      "trigger": "Trigger",
+      "steps": "Steps",
+      "lastRun": "Last run",
+      "active": "Active",
+      "actions": "Actions"
+    },
+    "reactions_one": "{{count}} reaction",
+    "reactions_other": "{{count}} reactions",
+    "conditionAnd": "Condition + {{reactions}}",
+    "paused": "Paused",
+    "runStatus": {
+      "success": "Succeeded · {{time}}",
+      "failed": "Failed · {{time}}",
+      "running": "Running · {{time}}"
+    },
+    "toggle": "Enable “{{name}}”",
+    "edit": "Edit",
+    "editNamed": "Edit “{{name}}”"
+  },
+  "services": {
+    "pageTitle": "Services - AREA",
+    "title": "Services",
+    "subtitle": "Connect the services your AREA can use.",
+    "empty": "No service is available yet.",
+    "status": {
+      "active": "Connected",
+      "revoked": "Access revoked, reconnect it",
+      "notConnected": "Not connected",
+      "builtIn": "No connection needed"
+    },
+    "counts": "{{actions}} action(s) · {{reactions}} reaction(s)",
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "connectNamed": "Connect {{name}}",
+    "disconnectNamed": "Disconnect {{name}}"
+  },
+  "settings": {
+    "pageTitle": "Settings - AREA",
+    "title": "Settings",
+    "email": "Email address",
+    "memberSince": "Member since",
+    "language": "Language",
+    "session": "Session",
+    "theme": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "deleteAccount": {
+      "heading": "Delete my account",
+      "text": "Your AREA, your history and the access to your connected services will be deleted. This cannot be undone.",
+      "open": "Delete my account",
+      "title": "Delete your account?",
+      "warning": "All your data will be erased and access to your services will be revoked. You cannot undo this.",
+      "cancel": "Cancel",
+      "confirm": "Delete permanently"
+    },
+    "tabsLabel": "Settings categories",
+    "tabs": {
+      "account": "Account",
+      "appearance": "Appearance",
+      "privacy": "Privacy"
+    },
+    "sessionHelp": "Sign out on this device.",
+    "languageHelp": "Interface language.",
+    "themeHelp": "“System” follows your device setting.",
+    "documents": "Documents",
+    "documentsHelp": "What AREA does with your data and the rules of the service."
+  },
+  "builder": {
+    "pageTitleNew": "New AREA - AREA",
+    "pageTitleEdit": "Edit AREA - AREA",
+    "unsaved": "You have unsaved changes. Leave anyway?",
+    "header": {
+      "back": "My AREA",
+      "name": "AREA name",
+      "namePlaceholder": "Untitled AREA",
+      "valid": "Valid workflow",
+      "issues_one": "{{count}} issue to fix",
+      "issues_other": "{{count}} issues to fix",
+      "save": "Save"
+    },
+    "locations": {
+      "steps": "the main chain",
+      "then": "YES",
+      "else": "NO"
+    },
+    "canvas": {
+      "title": "Workflow steps",
+      "chooseTrigger": "Choose a trigger",
+      "addHere": "Add a step ({{location}})",
+      "conditionSummary": "If {{ref}} {{operator}} “{{value}}”",
+      "conditionEmpty": "Condition to configure",
+      "keyboardHelp": "Use Tab to move between steps. The “+” buttons add a step; the list of services opens on the right.",
+      "controls": "Canvas controls",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "Fit to screen"
+    },
+    "operators": {
+      "equals": "equals",
+      "contains": "contains",
+      "greater_than": "is greater than",
+      "exists": "exists"
+    },
+    "node": {
+      "trigger": "Trigger",
+      "reaction": "Reaction",
+      "condition": "Condition",
+      "hasIssue": "To fix",
+      "moveUp": "Move {{key}} earlier",
+      "moveDown": "Move {{key}} later",
+      "remove": "Remove {{key}}"
+    },
+    "panel": {
+      "selected": "Selected step · {{key}}",
+      "emptyTitle": "No step selected",
+      "emptyText": "Pick a step in the workflow to configure it.",
+      "noParams": "This step has no parameters.",
+      "values": "Available values",
+      "insertValue": "Insert {{path}} into “{{field}}”",
+      "valuesHelp": "Click a value to insert it into “{{field}}”. An undeclared key is refused on save.",
+      "valuesPickField": "Click in a field first to insert a value into it.",
+      "triggerLocked": "The trigger cannot be changed on an existing AREA: create a new AREA to use another one.",
+      "conditionHelp": "The condition sends the rest of the workflow into the YES or NO branch.",
+      "conditionRef": "Compared value",
+      "conditionOperator": "Comparison",
+      "conditionValue": "Expected value",
+      "choose": "Choose…"
+    },
+    "issues": {
+      "title_one": "{{count}} issue to fix before saving:",
+      "title_other": "{{count}} issues to fix before saving:",
+      "noName": "Give the AREA a name.",
+      "noTrigger": "Pick a trigger.",
+      "noReaction": "Add at least one reaction.",
+      "required": "{{key}}: the “{{field}}” field is required.",
+      "unknownReference": "{{key}}: the value {{detail}} does not exist at this point of the workflow.",
+      "conditionRef": "{{key}}: pick the compared value.",
+      "conditionValue": "{{key}}: enter the expected value.",
+      "server": "The server refused: {{detail}}"
+    },
+    "announce": {
+      "added": "{{label}} added to {{location}}.",
+      "trigger": "Trigger chosen: {{label}}.",
+      "movedUp": "{{key}} moved earlier.",
+      "movedDown": "{{key}} moved later.",
+      "removed": "{{key}} removed.",
+      "invalid_one": "{{count}} issue to fix.",
+      "invalid_other": "{{count}} issues to fix.",
+      "saved": "AREA saved.",
+      "condition": "Condition added."
+    },
+    "picker": {
+      "triggerTitle": "Choose a trigger",
+      "reactionTitle": "Add to {{location}}",
+      "close": "Close",
+      "search": "Search a service…",
+      "allServices": "All services",
+      "services_one": "{{count}} service available",
+      "services_other": "{{count}} services available",
+      "actionsCount_one": "{{count}} trigger",
+      "actionsCount_other": "{{count}} triggers",
+      "reactionsCount_one": "{{count}} reaction",
+      "reactionsCount_other": "{{count}} reactions",
+      "condition": "Condition (1 max)"
+    },
+    "delete": {
+      "open": "Delete AREA",
+      "title": "Delete “{{name}}”?",
+      "warning": "The AREA and its history will be deleted. You cannot undo this.",
+      "confirm": "Delete permanently",
+      "cancel": "Cancel"
+    }
   }
 }

@@ -29,6 +29,12 @@
   background: var(--color-primary-hover);
 }
 
+.danger {
+  border: none;
+  background: var(--color-danger);
+  color: var(--color-text-inverse);
+}
+
 .outline {
   border: 1px solid var(--color-border);
   background: var(--color-surface);

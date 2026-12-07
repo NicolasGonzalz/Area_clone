@@ -18,6 +18,13 @@
   color: var(--color-text);
 }
 
+.textarea {
+  height: auto;
+  min-height: 6rem;
+  padding: var(--space-3) var(--space-4);
+  resize: vertical;
+}
+
 .input[data-focused] {
   border-color: var(--color-primary);
 }

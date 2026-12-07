@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import AuthLayout from '../../../shared/layouts/AuthLayout'
 import { usePageTitle } from '../../../shared/lib/usePageTitle'
@@ -11,15 +12,16 @@ import styles from './AuthPage.module.css'
 
 export default function RegisterPage() {
   const { t } = useTranslation()
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
 
   usePageTitle(t('auth.register.pageTitle'))
 
   return (
     <AuthLayout aside={<BrandPanel title={t('auth.register.title')} subtitle={t('auth.register.subtitle')} />}>
       <div className={styles.card}>
-        <RegisterForm />
+        <RegisterForm acceptedTerms={acceptedTerms} onAcceptedTermsChange={setAcceptedTerms} />
         <AuthDivider />
-        <ProviderButtons />
+        <ProviderButtons requireTerms acceptedTerms={acceptedTerms} />
       </div>
       <AuthSwitchLink text={t('auth.register.hasAccount')} linkLabel={t('auth.register.login')} href={paths.login} />
     </AuthLayout>

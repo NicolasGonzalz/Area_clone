@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import axe from 'axe-core'
 import { renderRoute } from '../../../test/renderRoute'
 import { server } from '../../../test/server'
+import { redirectTo } from '../../../shared/lib/redirect'
+
+vi.mock('../../../shared/lib/redirect', () => ({ redirectTo: vi.fn() }))
 
 const registerUrl = '*/api/auth/register'
 
@@ -24,7 +27,7 @@ describe('RegisterPage', () => {
     renderRoute('/register')
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Crée ton compte')
     expect(screen.getByText('Au moins 12 caractères.')).toBeInTheDocument()
-    expect(document.title).toBe('Créer un compte – AREA')
+    expect(document.title).toBe('Créer un compte - AREA')
   })
 
   it('refuse un mot de passe trop court', async () => {
@@ -78,6 +81,30 @@ describe('RegisterPage', () => {
     renderRoute('/register')
     await fillForm()
     expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de joindre le serveur.')
+  })
+
+  it('exige les conditions avant de créer un compte avec Google', async () => {
+    const user = userEvent.setup()
+    renderRoute('/register')
+    await user.click(screen.getByRole('button', { name: 'Continuer avec Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu dois accepter les conditions')
+    expect(redirectTo).not.toHaveBeenCalled()
+  })
+
+  it('transmet les conditions acceptées à Google', async () => {
+    let query = ''
+    server.use(
+      http.get('*/api/auth/oidc/google/authorize', ({ request }) => {
+        query = new URL(request.url).search
+        return HttpResponse.json({ url: 'https://accounts.google.com/x' })
+      }),
+    )
+    const user = userEvent.setup()
+    renderRoute('/register')
+    await user.click(screen.getByRole('checkbox', { name: /J'accepte les conditions/ }))
+    await user.click(screen.getByRole('button', { name: 'Continuer avec Google' }))
+    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('https://accounts.google.com/x'))
+    expect(query).toBe('?client=web&accepted_terms=true')
   })
 
   it('mène à la connexion', async () => {
