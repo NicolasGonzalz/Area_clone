@@ -14,7 +14,10 @@ export type SeededWorkflow = {
 
 export async function seedWorkflow(): Promise<SeededWorkflow> {
   const [user] = await db.insert(users)
-    .values({ email: `test-${randomUUID()}@area.test`, passwordHash: "x" })
+    .values({
+      email: `test-${randomUUID()}@area.test`, passwordHash: "x",
+      termsAcceptedAt: new Date(), termsVersion: "test",
+    })
     .returning({ id: users.id });
   const [workflow] = await db.insert(workflows)
     .values({ userId: user!.id, name: "test" })

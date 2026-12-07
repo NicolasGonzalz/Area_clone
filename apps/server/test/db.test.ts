@@ -16,7 +16,8 @@ async function inRolledBackTransaction(work: (query: (sql: string) => Promise<{ 
 }
 
 const seedWorkflow = `
-  INSERT INTO users (id, email, password_hash) VALUES ('00000000-0000-0000-0000-000000000001', 'test@area.fr', 'x');
+  INSERT INTO users (id, email, password_hash, terms_accepted_at, terms_version)
+    VALUES ('00000000-0000-0000-0000-000000000001', 'test@area.fr', 'x', now(), 'test');
   INSERT INTO workflows (id, user_id, name) VALUES ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000001', 'w');
   INSERT INTO workflow_nodes (id, workflow_id, key, position, kind, service, type, config)
     VALUES ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', 'trigger', 1, 'trigger', 'github', 'new_issue', '{}');
@@ -39,6 +40,50 @@ describe("schéma", () => {
       await expect(query(`INSERT INTO workflow_nodes (workflow_id, key, position, kind, service, type, config)
         VALUES ('00000000-0000-0000-0000-0000000000a1', 'trigger', 2, 'trigger', 'gmail', 'new_mail', '{}')`))
         .rejects.toThrow();
+    });
+  });
+});
+
+describe("schéma de l'authentification", () => {
+  const user = `INSERT INTO users (id, email, password_hash, terms_accepted_at, terms_version)
+    VALUES ('00000000-0000-0000-0000-000000000002', 'auth@area.fr', 'x', now(), 'test');`;
+
+  it("refuse un compte sans acceptation des conditions", async () => {
+    await inRolledBackTransaction(async (query) => {
+      await expect(query(`INSERT INTO users (email, password_hash) VALUES ('sans-cgu@area.fr', 'x')`)).rejects.toThrow();
+    });
+  });
+
+  it("accepte un login web lié au navigateur, refuse un login web sans cette liaison", async () => {
+    await inRolledBackTransaction(async (query) => {
+      const login = (binding: string) => `INSERT INTO oauth_states
+        (state_hash, purpose, provider, client, code_verifier, nonce, browser_binding_hash, expires_at)
+        VALUES ('${binding}-state', 'login', 'google', 'web', 'v', 'n', ${binding === "sans" ? "NULL" : "'b'"}, now() + interval '10 minutes')`;
+      expect((await query(login("avec"))).rowCount).toBe(1);
+      await expect(query(login("sans"))).rejects.toThrow();
+    });
+  });
+
+  it("refuse un login mobile sans code_challenge, et une connexion de service sans utilisateur", async () => {
+    await inRolledBackTransaction(async (query) => {
+      await query(user);
+      await expect(query(`INSERT INTO oauth_states (state_hash, purpose, provider, client, code_verifier, nonce, expires_at)
+        VALUES ('m', 'login', 'google', 'mobile', 'v', 'n', now())`)).rejects.toThrow();
+    });
+    await inRolledBackTransaction(async (query) => {
+      await expect(query(`INSERT INTO oauth_states (state_hash, purpose, provider, client, code_verifier, browser_binding_hash, expires_at)
+        VALUES ('c', 'connection', 'github', 'web', 'v', 'b', now())`)).rejects.toThrow();
+    });
+  });
+
+  it("un code d'échange mobile ne sert qu'une fois (supprimé à l'usage)", async () => {
+    await inRolledBackTransaction(async (query) => {
+      await query(user);
+      await query(`INSERT INTO oidc_exchange_codes (code_hash, user_id, code_challenge, expires_at)
+        VALUES ('h', '00000000-0000-0000-0000-000000000002', 'c', now() + interval '1 minute')`);
+      const use = `DELETE FROM oidc_exchange_codes WHERE code_hash = 'h' AND expires_at > now() RETURNING user_id`;
+      expect((await query(use)).rowCount).toBe(1);
+      expect((await query(use)).rowCount).toBe(0);
     });
   });
 });
