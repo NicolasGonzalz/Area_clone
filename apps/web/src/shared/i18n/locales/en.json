@@ -268,5 +268,39 @@
     "disconnect": "Disconnect",
     "connectNamed": "Connect {{name}}",
     "disconnectNamed": "Disconnect {{name}}"
+  },
+  "settings": {
+    "pageTitle": "Settings - AREA",
+    "title": "Settings",
+    "email": "Email address",
+    "memberSince": "Member since",
+    "language": "Language",
+    "session": "Session",
+    "theme": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "deleteAccount": {
+      "heading": "Delete my account",
+      "text": "Your AREA, your history and the access to your connected services will be deleted. This cannot be undone.",
+      "open": "Delete my account",
+      "title": "Delete your account?",
+      "warning": "All your data will be erased and access to your services will be revoked. You cannot undo this.",
+      "cancel": "Cancel",
+      "confirm": "Delete permanently"
+    },
+    "tabsLabel": "Settings categories",
+    "tabs": {
+      "account": "Account",
+      "appearance": "Appearance",
+      "privacy": "Privacy"
+    },
+    "sessionHelp": "Sign out on this device.",
+    "languageHelp": "Interface language.",
+    "themeHelp": "“System” follows your device setting.",
+    "documents": "Documents",
+    "documentsHelp": "What AREA does with your data and the rules of the service."
   }
 }
