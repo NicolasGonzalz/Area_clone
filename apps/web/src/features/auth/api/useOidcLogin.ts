@@ -3,12 +3,18 @@ import { apiFetch } from '../../../shared/api/client'
 import type { components, paths } from '../../../shared/api/schema'
 import { redirectTo } from '../../../shared/lib/redirect'
 
-type ContractProvider = paths['/auth/oidc/{provider}/authorize']['get']['parameters']['path']['provider']
-export type LoginProvider = ContractProvider | 'github'
+export type LoginProvider = paths['/auth/oidc/{provider}/authorize']['get']['parameters']['path']['provider']
 type AuthorizationUrl = components['schemas']['AuthorizationUrl']
 
-async function startOidcLogin(provider: LoginProvider) {
-  const { url } = await apiFetch<AuthorizationUrl>(`/auth/oidc/${provider}/authorize`)
+type OidcLoginInput = {
+  provider: LoginProvider
+  acceptedTerms?: boolean
+}
+
+async function startOidcLogin({ provider, acceptedTerms }: OidcLoginInput) {
+  const query = new URLSearchParams({ client: 'web' })
+  if (acceptedTerms) query.set('accepted_terms', 'true')
+  const { url } = await apiFetch<AuthorizationUrl>(`/auth/oidc/${provider}/authorize?${query}`)
   redirectTo(url)
 }
 
