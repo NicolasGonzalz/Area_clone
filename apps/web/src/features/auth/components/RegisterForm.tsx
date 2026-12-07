@@ -32,6 +32,7 @@ export default function RegisterForm() {
     registerMutation.mutate({
       email: String(data.get('email')),
       password: String(data.get('password')),
+      accepted_terms: true, // la case est obligatoire (isRequired) : le formulaire ne part pas sans elle
     })
   }
 

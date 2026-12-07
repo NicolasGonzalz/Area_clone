@@ -56,7 +56,7 @@ describe('RegisterPage', () => {
     renderRoute('/register')
     await fillForm()
     expect(await screen.findByRole('status')).toHaveTextContent('Un email de confirmation a été envoyé à lea@example.com')
-    expect(body).toEqual({ email: 'lea@example.com', password: 'a-long-password' })
+    expect(body).toEqual({ email: 'lea@example.com', password: 'a-long-password', accepted_terms: true })
   })
 
   it('signale un compte déjà existant', async () => {

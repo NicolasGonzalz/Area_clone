@@ -9,8 +9,17 @@ const FASTIFY_CLIENT_ERRORS: Record<string, { status: number; error: string }> =
   FST_ERR_CTP_INVALID_MEDIA_TYPE: { status: 415, error: "unsupported_media_type" },
 };
 
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) {
+    super(message);
+  }
+}
+
 export function registerErrorHandlers(app: FastifyInstance): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
+      if (error instanceof ApiError) {
+      return reply.code(error.status).send({ error: error.code, message: error.message });
+    }
     if (error.validation) {
       return reply.code(400).send({
         error: "invalid_request",

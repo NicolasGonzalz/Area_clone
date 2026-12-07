@@ -36,12 +36,17 @@ services:
     environment:
       <<: *server-env
       API_PORT: "8080"
+      WEB_URL: http://localhost:8081
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: AREA <no-reply@area.local>
     ports:
       - "8080:8080"
     restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
 
   worker:
     image: area-server
@@ -55,6 +60,14 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # Faux serveur mail de dev : garde les mails au lieu de les envoyer. Boîte de réception : http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports:
+      - "8025:8025"   # interface web
+      - "1025:1025"   # SMTP, pour l'api lancée hors Docker (npm run dev:api)
+    restart: unless-stopped
 
   web:
     build: ./apps/web

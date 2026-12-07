@@ -2,13 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Ajv } from "ajv";
 import ajvFormats from "ajv-formats";
-import { buildApp } from "../src/api/app.js";
+import { buildTestApp } from "./helpers/app.js";
 import { contractSchemas, contractVersion, operationSchema } from "../src/api/contract.js";
 
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildApp();
+  app = await buildTestApp();
   // Route de test branchée sur une vraie opération du contrat, pour éprouver la validation durcie.
   app.post("/test/login", { schema: operationSchema("login") }, async () => ({ ok: true }));
   await app.ready();

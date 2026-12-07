@@ -4,7 +4,6 @@ import { Ajv } from "ajv";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import ajvFormats from "ajv-formats";
 import { eq } from "drizzle-orm";
-import { buildApp } from "../src/api/app.js";
 import { contractSchemas } from "../src/api/contract.js";
 import { db, pool } from "../src/db/client.js";
 import { jobs } from "../src/db/schema.js";
@@ -13,6 +12,7 @@ import { services } from "../src/services/registry.js";
 import type { PollingAction, Reaction } from "../src/services/types.js";
 import { recordOccurrence } from "../src/triggers/occurrences.js";
 import { JobError, toStoredError } from "../src/worker/errors.js";
+import { buildTestApp } from "./helpers/app.js";
 import { seedWorkflow } from "./helpers/seed.js";
 import { createTestService, TEST_SERVICE_ID } from "./helpers/test-service.js";
 
@@ -85,7 +85,7 @@ describe("hors du catalogue réel", () => {
   });
 
   it("n'apparaît pas dans /about.json", async () => {
-    const app = await buildApp();
+    const app = await buildTestApp();
     try {
       const response = await app.inject({ method: "GET", url: "/about.json" });
       const ids = (response.json().services as { id: string }[]).map((service) => service.id);
