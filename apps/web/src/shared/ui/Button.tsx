@@ -3,7 +3,7 @@ import type { ButtonProps } from 'react-aria-components'
 import styles from './Button.module.css'
 
 type Props = ButtonProps & {
-  variant?: 'primary' | 'outline'
+  variant?: 'primary' | 'outline' | 'danger'
   size?: 'md' | 'sm'
 }
 
