@@ -250,5 +250,23 @@
     "toggle": "Activer « {{name}} »",
     "edit": "Modifier",
     "editNamed": "Modifier « {{name}} »"
+  },
+  "services": {
+    "pageTitle": "Services - AREA",
+    "title": "Services",
+    "subtitle": "Connecte les services que tes AREA peuvent utiliser.",
+    "empty": "Aucun service n'est disponible pour l'instant.",
+    "status": {
+      "active": "Connecté",
+      "revoked": "Accès révoqué, reconnecte-le",
+      "notConnected": "Non connecté",
+      "builtIn": "Aucune connexion nécessaire"
+    },
+    "counts": "{{actions}} action(s) · {{reactions}} réaction(s)",
+    "connect": "Connecter",
+    "reconnect": "Reconnecter",
+    "disconnect": "Déconnecter",
+    "connectNamed": "Connecter {{name}}",
+    "disconnectNamed": "Déconnecter {{name}}"
   }
 }
