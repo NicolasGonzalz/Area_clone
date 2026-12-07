@@ -268,5 +268,39 @@
     "disconnect": "Déconnecter",
     "connectNamed": "Connecter {{name}}",
     "disconnectNamed": "Déconnecter {{name}}"
+  },
+  "settings": {
+    "pageTitle": "Paramètres - AREA",
+    "title": "Paramètres",
+    "email": "Adresse email",
+    "memberSince": "Membre depuis",
+    "language": "Langue",
+    "session": "Session",
+    "theme": "Thème",
+    "themes": {
+      "system": "Système",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "deleteAccount": {
+      "heading": "Supprimer mon compte",
+      "text": "Tes AREA, ton historique et les accès à tes services connectés seront supprimés. Cette action est définitive.",
+      "open": "Supprimer mon compte",
+      "title": "Supprimer ton compte ?",
+      "warning": "Toutes tes données seront effacées et les accès à tes services seront révoqués. Tu ne pourras pas annuler.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer définitivement"
+    },
+    "tabsLabel": "Catégories de paramètres",
+    "tabs": {
+      "account": "Compte",
+      "appearance": "Apparence",
+      "privacy": "Confidentialité"
+    },
+    "sessionHelp": "Ferme ta session sur cet appareil.",
+    "languageHelp": "Langue de l'interface.",
+    "themeHelp": "« Système » suit le réglage de ton appareil.",
+    "documents": "Documents",
+    "documentsHelp": "Ce que AREA fait de tes données et les règles du service."
   }
 }
