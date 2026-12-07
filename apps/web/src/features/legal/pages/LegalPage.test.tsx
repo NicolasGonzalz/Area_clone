@@ -6,9 +6,9 @@ import { renderRoute } from '../../../test/renderRoute'
 
 describe('Pages légales', () => {
   it.each([
-    ['/legal-notice', 'Mentions légales', 'Mentions légales – AREA'],
-    ['/privacy', 'Politique de confidentialité', 'Confidentialité – AREA'],
-    ['/terms', "Conditions d'utilisation", "Conditions d'utilisation – AREA"],
+    ['/legal-notice', 'Mentions légales', 'Mentions légales - AREA'],
+    ['/privacy', 'Politique de confidentialité', 'Confidentialité - AREA'],
+    ['/terms', "Conditions d'utilisation", "Conditions d'utilisation - AREA"],
   ])('%s affiche son titre et ses sections', async (path, heading, pageTitle) => {
     renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
