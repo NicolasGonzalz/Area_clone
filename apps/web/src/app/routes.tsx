@@ -15,6 +15,8 @@ import ServicesPage from '../features/services/pages/ServicesPage'
 import SettingsPage from '../features/auth/pages/SettingsPage'
 import { paths } from './paths'
 
+const loadBuilder = () => import('../features/builder/pages/BuilderPage').then((module) => ({ Component: module.default }))
+
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
@@ -39,6 +41,8 @@ export const routes: RouteObject[] = [
               { path: paths.settings, element: <SettingsPage /> },
             ],
           },
+          { path: paths.workflowNew, lazy: loadBuilder },
+          { path: paths.workflowEdit(':workflowId'), lazy: loadBuilder },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
