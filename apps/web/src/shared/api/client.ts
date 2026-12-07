@@ -1,5 +1,4 @@
 import type { components } from './schema'
-import { clearSession, sessionToken } from '../auth/session'
 
 export type ApiErrorBody = components['schemas']['Error']
 type ErrorDetail = NonNullable<ApiErrorBody['details']>[number]
@@ -39,16 +38,12 @@ function parseBody(text: string) {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = sessionToken()
   let response: Response
   try {
     response = await fetch(apiUrl(path), {
       ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...init.headers,
-      },
+      headers: { 'Content-Type': 'application/json', ...init.headers },
+      credentials: 'same-origin',
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
@@ -58,7 +53,6 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (unreachableStatuses.includes(response.status)) throw new NetworkError('Server unreachable')
   const body = parseBody(await response.text())
   if (!response.ok) {
-    if (response.status === 401 && token) clearSession()
     const retryAfter = Number(response.headers.get('Retry-After')) || undefined
     throw new ApiError(response.status, body, retryAfter)
   }
