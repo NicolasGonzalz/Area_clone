@@ -14,6 +14,10 @@ type Operation = {
 const spec = parse(readFileSync(new URL("../../openapi.yaml", import.meta.url), "utf8"));
 export const openapiDocument: Record<string, unknown> = spec;
 
+/** Version du contrat (info.version), renvoyée par /health. */
+export const contractVersion: string = spec.info.version;
+if (typeof contractVersion !== "string") throw new Error("info.version absent du contrat");
+
 // "#/components/schemas/User" (syntaxe OpenAPI) devient "User#" (référence à un schéma enregistré dans Ajv).
 function toAjvRefs(schema: unknown): JsonSchema {
   return JSON.parse(JSON.stringify(schema).replace(/"#\/components\/schemas\/(\w+)"/g, '"$1#"'));

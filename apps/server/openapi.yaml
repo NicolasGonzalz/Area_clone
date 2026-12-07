@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -10,8 +10,11 @@ info:
     Erreurs : toutes les réponses d'erreur suivent le schéma `Error`. Le champ `error` est un code
     stable que les clients traduisent eux-mêmes (aucun texte à afficher n'est envoyé).
 
-    Authentification : `Authorization: Bearer <jeton de session>`, sur toutes les routes sauf
-    celles marquées `security: []`.
+    Authentification, sur toutes les routes sauf celles marquées `security: []` :
+    - web : cookie de session `area_session` (HttpOnly, Secure, SameSite=Lax), posé par `/auth/login`
+      ou au retour d'OIDC. Les requêtes qui modifient (POST, PUT, DELETE) authentifiées par ce cookie
+      doivent porter un en-tête `Origin` autorisé (protection CSRF), sinon 403 `invalid_origin`.
+    - mobile : `Authorization: Bearer <jeton>`, obtenu par `/auth/token` ou `/auth/oidc/exchange`.
 
 servers:
   - url: http://localhost:8080
@@ -31,6 +34,7 @@ tags:
     description: Événements envoyés par les services eux-mêmes, pas par les clients.
 
 security:
+  - sessionCookie: []
   - sessionToken: []
 
 paths:
@@ -47,11 +51,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status]
+                required: [status, version]
                 properties:
                   status:
                     type: string
                     enum: [ok]
+                  version:
+                    type: string
+                    description: Version du contrat (`info.version` de ce fichier).
 
   /about.json:
     get:
@@ -73,14 +80,16 @@ paths:
       tags: [auth]
       operationId: register
       summary: Créer un compte local
-      description: Envoie un mail de confirmation. Le compte ne peut pas se connecter avant confirmation.
+      description: |
+        Envoie un mail de confirmation. Le compte ne peut pas se connecter avant confirmation.
+        L'acceptation des conditions d'utilisation est obligatoire et enregistrée avec sa date et sa version.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Credentials"
+              $ref: "#/components/schemas/RegisterInput"
       responses:
         "201":
           description: Compte créé, mail de confirmation envoyé.
@@ -92,6 +101,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
 
   /auth/verify-email:
     post:
@@ -110,6 +123,10 @@ paths:
           description: Compte confirmé.
         "400":
           $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/Unprocessable"
 
@@ -117,7 +134,40 @@ paths:
     post:
       tags: [auth]
       operationId: login
-      summary: Connexion par email et mot de passe
+      summary: Connexion web par email et mot de passe (cookie)
+      description: |
+        Pour le client web. Pose le cookie de session ; le jeton n'apparaît jamais dans la réponse,
+        il reste donc hors de portée du JavaScript de la page. Le mobile utilise `/auth/token`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "204":
+          description: Connecté, cookie de session posé.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+
+  /auth/token:
+    post:
+      tags: [auth]
+      operationId: createToken
+      summary: Connexion mobile par email et mot de passe (jeton)
+      description: "Pour le client mobile. Le jeton est à envoyer en `Authorization: Bearer`."
       security: []
       requestBody:
         required: true
@@ -127,7 +177,7 @@ paths:
               $ref: "#/components/schemas/Credentials"
       responses:
         "200":
-          description: Connecté. Le jeton est à envoyer en Bearer.
+          description: Connecté.
           content:
             application/json:
               schema:
@@ -138,6 +188,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
 
   /auth/logout:
     post:
@@ -146,7 +200,10 @@ paths:
       summary: Révoquer la session courante
       responses:
         "204":
-          description: Session supprimée, le jeton ne fonctionne plus.
+          description: Session supprimée, le jeton ne fonctionne plus. Côté web, le cookie est effacé.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -155,13 +212,49 @@ paths:
       tags: [auth]
       operationId: startOidcLogin
       summary: Démarrer une connexion OIDC
-      description: Renvoie l'URL du fournisseur vers laquelle rediriger l'utilisateur.
+      description: |
+        Renvoie l'URL du fournisseur vers laquelle envoyer l'utilisateur (le web redirige la page,
+        le mobile l'ouvre dans un Custom Tab). L'adresse de retour finale est choisie par le serveur
+        selon `client`, jamais par l'appelant.
+
+        - web : pose un cookie temporaire qui lie le login à ce navigateur ; un retour sans lui est refusé.
+        - mobile : `code_challenge` est obligatoire (PKCE entre l'application et le serveur).
       security: []
       parameters:
         - $ref: "#/components/parameters/OidcProvider"
+        - name: client
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientKind"
+        - name: accepted_terms
+          in: query
+          required: false
+          description: Case « J'accepte les conditions » cochée avant le bouton. Obligatoire si le compte doit être créé.
+          schema:
+            type: boolean
+        - name: code_challenge
+          in: query
+          required: false
+          description: Mobile uniquement, obligatoire pour lui. `BASE64URL(SHA-256(code_verifier))`.
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_-]{43}$"
+        - name: client_state
+          in: query
+          required: false
+          description: Mobile uniquement. Valeur choisie par l'application, renvoyée telle quelle au retour.
+          schema:
+            type: string
+            maxLength: 256
       responses:
         "200":
           description: URL d'autorisation.
+          headers:
+            Set-Cookie:
+              description: Web uniquement. Cookie temporaire liant le login à ce navigateur.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -175,8 +268,13 @@ paths:
       operationId: finishOidcLogin
       summary: Retour du fournisseur OIDC
       description: |
-        Appelé par le navigateur au retour du fournisseur. Redirige vers le client.
-        La façon dont le jeton de session est remis au web et au mobile reste à préciser (SEC-AUTH).
+        Appelé par le navigateur au retour du fournisseur, jamais par les clients. Redirige vers :
+        - web : la page `/auth/callback` du site, avec le cookie de session posé, ou `?error=<code>` ;
+        - mobile : `area://auth/callback?code=<code à usage unique>&state=<client_state>`, ou `?error=<code>`.
+          Le jeton de session n'apparaît jamais dans une URL : le code s'échange via `/auth/oidc/exchange`.
+
+        Codes d'erreur possibles : `access_denied`, `invalid_state`, `terms_not_accepted`, `email_taken`
+        (un compte local existe déjà avec cet email : pas de liaison automatique).
       security: []
       parameters:
         - $ref: "#/components/parameters/OidcProvider"
@@ -184,9 +282,40 @@ paths:
         - $ref: "#/components/parameters/OAuthState"
       responses:
         "302":
-          description: Redirection vers le client.
+          description: Redirection vers le client (succès ou `?error=`).
         "400":
           $ref: "#/components/responses/BadRequest"
+
+  /auth/oidc/exchange:
+    post:
+      tags: [auth]
+      operationId: exchangeOidcCode
+      summary: Échanger le code reçu par le mobile contre une session
+      description: |
+        Mobile uniquement. Le code est à usage unique, expire vite, et n'est accepté qu'avec le
+        `code_verifier` dont le `code_challenge` a été envoyé à `/auth/oidc/{provider}/authorize`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OidcExchangeInput"
+      responses:
+        "200":
+          description: Connecté.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
 
   /me:
     get:
@@ -225,12 +354,19 @@ paths:
       tags: [connections]
       operationId: startConnection
       summary: Démarrer la connexion OAuth2 d'un service
-      description: Renvoie l'URL du service vers laquelle rediriger l'utilisateur.
+      description: |
+        Renvoie l'URL du service vers laquelle rediriger l'utilisateur. Web uniquement pour l'instant.
+        Pose un cookie temporaire qui lie la demande à ce navigateur ; un retour sans lui est refusé.
       parameters:
         - $ref: "#/components/parameters/Service"
       responses:
         "200":
           description: URL d'autorisation.
+          headers:
+            Set-Cookie:
+              description: Cookie temporaire liant la connexion à ce navigateur.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -311,6 +447,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/Unprocessable"
 
@@ -360,6 +500,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/Unprocessable"
     delete:
@@ -516,13 +660,28 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
 
 components:
   securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: area_session
+      description: Web. Cookie HttpOnly posé par /auth/login ou au retour d'OIDC. Révoqué par /auth/logout.
     sessionToken:
       type: http
       scheme: bearer
-      description: Jeton de session opaque obtenu par /auth/login ou OIDC. Révoqué par /auth/logout.
+      description: Mobile. Jeton de session opaque obtenu par /auth/token ou /auth/oidc/exchange. Révoqué par /auth/logout.
+
+  headers:
+    SessionCookie:
+      description: "`area_session=<jeton>; HttpOnly; Secure; SameSite=Lax; Path=/` (effacé au logout)."
+      schema:
+        type: string
 
   parameters:
     WorkflowId:
@@ -574,7 +733,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     Forbidden:
-      description: Connecté mais pas autorisé (ex. compte pas encore confirmé, `email_not_verified`).
+      description: Refusé (compte pas encore confirmé `email_not_verified`, ou origine non autorisée `invalid_origin`).
       content:
         application/json:
           schema:
@@ -593,6 +752,18 @@ components:
             $ref: "#/components/schemas/Error"
     Unprocessable:
       description: Requête bien formée mais refusée (référence inconnue, service non connecté, jeton expiré…). Le détail est dans `details`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PayloadTooLarge:
+      description: Corps de requête trop gros (`payload_too_large`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnsupportedMediaType:
+      description: Corps qui n'est pas du JSON (`unsupported_media_type`).
       content:
         application/json:
           schema:
@@ -649,6 +820,43 @@ components:
           type: string
           minLength: 12
           maxLength: 128
+
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required: [email, password, accepted_terms]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          description: 12 caractères minimum (recommandation ANSSI), sans règle de composition.
+        accepted_terms:
+          type: boolean
+          enum: [true]
+          description: Case « J'accepte les conditions d'utilisation et la politique de confidentialité ». Seule `true` est acceptée.
+
+    ClientKind:
+      type: string
+      enum: [web, mobile]
+
+    OidcExchangeInput:
+      type: object
+      additionalProperties: false
+      required: [code, code_verifier]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 256
+        code_verifier:
+          type: string
+          pattern: "^[A-Za-z0-9._~-]{43,128}$"
+          description: Secret PKCE gardé par l'application (RFC 7636).
 
     VerifyEmail:
       type: object

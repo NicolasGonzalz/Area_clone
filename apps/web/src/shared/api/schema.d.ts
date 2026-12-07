@@ -53,6 +53,7 @@ export interface paths {
         /**
          * Créer un compte local
          * @description Envoie un mail de confirmation. Le compte ne peut pas se connecter avant confirmation.
+         *     L'acceptation des conditions d'utilisation est obligatoire et enregistrée avec sa date et sa version.
          */
         post: operations["register"];
         delete?: never;
@@ -87,8 +88,32 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Connexion par email et mot de passe */
+        /**
+         * Connexion web par email et mot de passe (cookie)
+         * @description Pour le client web. Pose le cookie de session ; le jeton n'apparaît jamais dans la réponse,
+         *     il reste donc hors de portée du JavaScript de la page. Le mobile utilise `/auth/token`.
+         */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connexion mobile par email et mot de passe (jeton)
+         * @description Pour le client mobile. Le jeton est à envoyer en `Authorization: Bearer`.
+         */
+        post: operations["createToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -121,7 +146,12 @@ export interface paths {
         };
         /**
          * Démarrer une connexion OIDC
-         * @description Renvoie l'URL du fournisseur vers laquelle rediriger l'utilisateur.
+         * @description Renvoie l'URL du fournisseur vers laquelle envoyer l'utilisateur (le web redirige la page,
+         *     le mobile l'ouvre dans un Custom Tab). L'adresse de retour finale est choisie par le serveur
+         *     selon `client`, jamais par l'appelant.
+         *
+         *     - web : pose un cookie temporaire qui lie le login à ce navigateur ; un retour sans lui est refusé.
+         *     - mobile : `code_challenge` est obligatoire (PKCE entre l'application et le serveur).
          */
         get: operations["startOidcLogin"];
         put?: never;
@@ -141,12 +171,38 @@ export interface paths {
         };
         /**
          * Retour du fournisseur OIDC
-         * @description Appelé par le navigateur au retour du fournisseur. Redirige vers le client.
-         *     La façon dont le jeton de session est remis au web et au mobile reste à préciser (SEC-AUTH).
+         * @description Appelé par le navigateur au retour du fournisseur, jamais par les clients. Redirige vers :
+         *     - web : la page `/auth/callback` du site, avec le cookie de session posé, ou `?error=<code>` ;
+         *     - mobile : `area://auth/callback?code=<code à usage unique>&state=<client_state>`, ou `?error=<code>`.
+         *       Le jeton de session n'apparaît jamais dans une URL : le code s'échange via `/auth/oidc/exchange`.
+         *
+         *     Codes d'erreur possibles : `access_denied`, `invalid_state`, `terms_not_accepted`, `email_taken`
+         *     (un compte local existe déjà avec cet email : pas de liaison automatique).
          */
         get: operations["finishOidcLogin"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Échanger le code reçu par le mobile contre une session
+         * @description Mobile uniquement. Le code est à usage unique, expire vite, et n'est accepté qu'avec le
+         *     `code_verifier` dont le `code_challenge` a été envoyé à `/auth/oidc/{provider}/authorize`.
+         */
+        post: operations["exchangeOidcCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -196,7 +252,8 @@ export interface paths {
         };
         /**
          * Démarrer la connexion OAuth2 d'un service
-         * @description Renvoie l'URL du service vers laquelle rediriger l'utilisateur.
+         * @description Renvoie l'URL du service vers laquelle rediriger l'utilisateur. Web uniquement pour l'instant.
+         *     Pose un cookie temporaire qui lie la demande à ce navigateur ; un retour sans lui est refusé.
          */
         get: operations["startConnection"];
         put?: never;
@@ -411,6 +468,24 @@ export interface components {
             email: string;
             password: string;
         };
+        RegisterInput: {
+            /** Format: email */
+            email: string;
+            /** @description 12 caractères minimum (recommandation ANSSI), sans règle de composition. */
+            password: string;
+            /**
+             * @description Case « J'accepte les conditions d'utilisation et la politique de confidentialité ». Seule `true` est acceptée.
+             * @enum {boolean}
+             */
+            accepted_terms: true;
+        };
+        /** @enum {string} */
+        ClientKind: "web" | "mobile";
+        OidcExchangeInput: {
+            code: string;
+            /** @description Secret PKCE gardé par l'application (RFC 7636). */
+            code_verifier: string;
+        };
         VerifyEmail: {
             token: string;
         };
@@ -591,7 +666,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Connecté mais pas autorisé (ex. compte pas encore confirmé, `email_not_verified`). */
+        /** @description Refusé (compte pas encore confirmé `email_not_verified`, ou origine non autorisée `invalid_origin`). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -627,6 +702,24 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description Corps de requête trop gros (`payload_too_large`). */
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Corps qui n'est pas du JSON (`unsupported_media_type`). */
+        UnsupportedMediaType: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Le service tiers a refusé ou n'a pas répondu (ex. création du webhook GitHub impossible). */
         BadGateway: {
             headers: {
@@ -646,7 +739,10 @@ export interface components {
         OAuthState: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description `area_session=<jeton>; HttpOnly; Secure; SameSite=Lax; Path=/` (effacé au logout). */
+        SessionCookie: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -669,6 +765,8 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         status: "ok";
+                        /** @description Version du contrat (`info.version` de ce fichier). */
+                        version: string;
                     };
                 };
             };
@@ -703,7 +801,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Credentials"];
+                "application/json": components["schemas"]["RegisterInput"];
             };
         };
         responses: {
@@ -718,6 +816,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
         };
     };
     verifyEmail: {
@@ -741,6 +841,8 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -757,7 +859,35 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Connecté. Le jeton est à envoyer en Bearer. */
+            /** @description Connecté, cookie de session posé. */
+            204: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SessionCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+        };
+    };
+    createToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Connecté. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -769,6 +899,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
         };
     };
     logout: {
@@ -780,9 +912,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Session supprimée, le jeton ne fonctionne plus. */
+            /** @description Session supprimée, le jeton ne fonctionne plus. Côté web, le cookie est effacé. */
             204: {
                 headers: {
+                    "Set-Cookie": components["headers"]["SessionCookie"];
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -792,7 +925,15 @@ export interface operations {
     };
     startOidcLogin: {
         parameters: {
-            query?: never;
+            query: {
+                client: components["schemas"]["ClientKind"];
+                /** @description Case « J'accepte les conditions » cochée avant le bouton. Obligatoire si le compte doit être créé. */
+                accepted_terms?: boolean;
+                /** @description Mobile uniquement, obligatoire pour lui. `BASE64URL(SHA-256(code_verifier))`. */
+                code_challenge?: string;
+                /** @description Mobile uniquement. Valeur choisie par l'application, renvoyée telle quelle au retour. */
+                client_state?: string;
+            };
             header?: never;
             path: {
                 provider: components["parameters"]["OidcProvider"];
@@ -804,6 +945,8 @@ export interface operations {
             /** @description URL d'autorisation. */
             200: {
                 headers: {
+                    /** @description Web uniquement. Cookie temporaire liant le login à ce navigateur. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -827,7 +970,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Redirection vers le client. */
+            /** @description Redirection vers le client (succès ou `?error=`). */
             302: {
                 headers: {
                     [name: string]: unknown;
@@ -835,6 +978,34 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+        };
+    };
+    exchangeOidcCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcExchangeInput"];
+            };
+        };
+        responses: {
+            /** @description Connecté. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMe: {
@@ -894,6 +1065,8 @@ export interface operations {
             /** @description URL d'autorisation. */
             200: {
                 headers: {
+                    /** @description Cookie temporaire liant la connexion à ce navigateur. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -997,6 +1170,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -1051,6 +1226,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -1204,6 +1381,8 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
         };
     };
 }

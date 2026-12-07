@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { operationSchema } from "../contract.js";
+import { contractVersion, operationSchema } from "../contract.js";
 
 export function registerHealthRoutes(app: FastifyInstance): void {
-  app.get("/health", { schema: operationSchema("getHealth") }, async () => ({ status: "ok" }));
+  app.get("/health", { schema: operationSchema("getHealth") }, async () => ({ status: "ok", version: contractVersion }));
 }
