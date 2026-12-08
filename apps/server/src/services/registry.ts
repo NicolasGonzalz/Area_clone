@@ -1,5 +1,6 @@
 // La liste des services disponibles : le seul endroit à modifier pour en ajouter un.
-// Vide pour l'instant : Dev 2 y ajoutera GitHub, Gmail, Google Calendar, Spotify, Discord et Météo.
+// Restent à ajouter : GitHub, Gmail, Google Calendar, Spotify et Discord.
 import type { Service } from "./types.js";
+import { createWeatherService } from "./weather.js";
 
-export const services: Service[] = [];
+export const services: Service[] = [createWeatherService()];
