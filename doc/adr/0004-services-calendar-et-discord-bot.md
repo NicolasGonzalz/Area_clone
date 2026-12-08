@@ -27,6 +27,8 @@ Vérification faite : Discord n'avait pas d'Action, Timer et Météo pas de REAc
 ## Décision
 6 services : GitHub (webhook), Gmail, Google Calendar, Spotify, Discord (bot), Météo (clé API). A = 7, R = 6.
 
+Révision du 08/12/2026 : l'action Météo prévue (`weather_condition`) est découpée en `rain_tomorrow` et `temp_above`, donc A = 8, R = 6. Voir [schema-db.md](../schema-db.md), section 7.
+
 ## Conséquences acceptées
 - Calendar est une connexion distincte de Gmail (`service = 'google_calendar'`), conforme à la règle « un compte par service ».
 - Le jeton du bot Discord est global (variable d'environnement), jamais en base.
