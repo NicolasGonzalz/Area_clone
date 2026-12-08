@@ -52,6 +52,11 @@ services:
     image: area-server
     pull_policy: never
     command: ["node", "dist/worker/main.js"]
+    # Secrets des services (OPENWEATHER_API_KEY…) lus dans apps/server/.env, jamais commité. Le fichier est
+    # facultatif, et les valeurs de `environment` ci-dessous restent prioritaires (base de données, réglages).
+    env_file:
+      - path: ./apps/server/.env
+        required: false
     environment:
       <<: *server-env
       WORKER_INTERVAL_MS: "1000"
