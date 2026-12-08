@@ -32,5 +32,5 @@ Révision du 08/12/2026 : l'action Météo prévue (`weather_condition`) est dé
 ## Conséquences acceptées
 - Calendar est une connexion distincte de Gmail (`service = 'google_calendar'`), conforme à la règle « un compte par service ».
 - Le jeton du bot Discord est global (variable d'environnement), jamais en base.
-- **Risque de sécurité à traiter** : le bot est présent sur les serveurs de tous les utilisateurs. À l'enregistrement d'un workflow, l'api doit vérifier que le salon appartient au serveur Discord de l'utilisateur. Sinon, on pourrait lire ou poster chez quelqu'un d'autre.
+- **Risque de sécurité à traiter** : le bot est présent sur les serveurs de tous les utilisateurs. À l'enregistrement d'un workflow, l'api doit vérifier que le salon appartient au serveur Discord de l'utilisateur. Sinon, on pourrait lire ou poster chez quelqu'un d'autre. Précisé le 08/12/2026 : `channel_id` ne peut pas contenir de référence `{{ }}`, et le worker refait la vérification avant chaque appel (voir [schema-db.md](../schema-db.md), section 6).
 - Le bot ignore ses propres messages, sinon un workflow « message → poster un message » boucle.
