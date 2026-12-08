@@ -370,11 +370,8 @@ l'agenda → météo → mail avec la température ») pour qu'elle ne paraisse 
 - **Durée de purge (30 jours)** : à réduire ou à allonger selon la taille de `trigger_events` et le plus long délai de renvoi observé.
 - **Seuils de 10 s et 10 min** : à confirmer avec les temps de réponse réels des services.
 
-## 9. Documents à mettre à jour
+## 9. Décisions d'architecture
 
-Ces documents décrivent encore l'ancien modèle (« `runs` = file + historique », workflow en un seul JSONB,
-`trigger_subscriptions`, `identities`, références `{{ node_2.file_id }}` sans clé) :
-
-- [benchmark.md](benchmark.md), ligne « File de runs » ;
-- [selection-persistence.md](selection-persistence.md), section « Besoin » ;
-- la section 4 du contexte projet partagé dans le groupe.
+Les raisons de ce modèle, et ce qu'il a remplacé, sont dans [ADR-0001](adr/0001-workflow-jsonb-et-runs-file.md) et
+[ADR-0002](adr/0002-moteur-noeuds-et-file-jobs.md). [benchmark.md](benchmark.md) et
+[selection-persistence.md](selection-persistence.md) pointent vers eux.

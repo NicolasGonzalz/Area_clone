@@ -3,6 +3,11 @@
 Ce document couvre la base de données et la couche d'accès depuis Node.js. La base sert aussi de **file
 d'attente** : la table `runs` est à la fois la file du worker et l'historique (pas de Redis, pas de broker).
 
+> **Mise à jour du 01/12/2026** : le modèle mesuré ici (`runs` = file et historique, workflow en un seul JSONB) a été
+> remplacé avant le code : la file est la table `jobs`, l'historique `runs` + `run_steps`, et le workflow est en
+> lignes `workflow_nodes`. Voir [ADR-0002](adr/0002-moteur-noeuds-et-file-jobs.md). Les mesures de ce document
+> (prise de job, dédup, transactions) restent valables : ce sont les mêmes mécanismes.
+
 ## Besoin
 
 Ce que le sujet et notre architecture demandent à la persistance :
