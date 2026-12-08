@@ -33,6 +33,11 @@ services:
     image: area-server
     pull_policy: never   # image construite localement par le service migrate, jamais téléchargée
     command: ["node", "dist/api/main.js"]
+    # Secrets des services (DISCORD_BOT_TOKEN pour vérifier les salons à l'enregistrement…) lus dans
+    # apps/server/.env, jamais commité. Facultatif ; les valeurs de `environment` restent prioritaires.
+    env_file:
+      - path: ./apps/server/.env
+        required: false
     environment:
       <<: *server-env
       API_PORT: "8080"
