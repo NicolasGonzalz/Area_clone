@@ -169,7 +169,7 @@ export const jobs = pgTable("jobs", {
   runAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   lockedAt: timestamp({ withTimezone: true }),
   attempts: integer().notNull().default(0),
-  error: text(),                                 // cause de l'échec (`interrupted`, message de l'erreur), NULL sinon
+  error: text(),                                 // code de l'échec (`interrupted`, `database_error`…), jamais un message brut ; NULL sinon
   createdAt: createdAt(),
 }, (t) => [
   index("jobs_pending").on(t.runAt).where(sql`${t.status} = 'pending'`),
