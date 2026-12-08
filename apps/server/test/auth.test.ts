@@ -15,8 +15,10 @@ const sentMails: Mail[] = [];
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildTestApp(async (mail) => {
-    sentMails.push(mail);
+  app = await buildTestApp({
+    mailer: async (mail) => {
+      sentMails.push(mail);
+    },
   });
 });
 
@@ -95,8 +97,10 @@ describe("inscription", () => {
   });
 
   it("ne crée aucun compte si le mail ne part pas", async () => {
-    const failingApp = await buildTestApp(async () => {
-      throw new Error("SMTP injoignable");
+    const failingApp = await buildTestApp({
+      mailer: async () => {
+        throw new Error("SMTP injoignable");
+      },
     });
     try {
       const email = newEmail();

@@ -1,0 +1,34 @@
+# ADR-0004 : Google Calendar remplace Timer, Discord passe par un bot
+
+- **Date** : 01/12/2026
+- **Statut** : Acceptée (les intégrations sont à coder par le worker)
+- **Décidé par** : le groupe
+
+## Pourquoi un ADR
+La liste des services fixe la note de base (S, A + R) et le travail d'OAuth2 de toute l'équipe. Le premier choix
+ne respectait pas une règle du sujet.
+
+## Contexte
+Liste de départ : GitHub, Gmail, Spotify, Discord (webhook entrant), Timer, Météo. Le sujet exige qu'**un service
+offre au moins une Action et une REAction**, et précise que les éléments ajoutés juste pour le compte ne valent rien.
+Vérification faite : Discord n'avait pas d'Action, Timer et Météo pas de REAction. Seuls 3 services sur 5 exigés
+étaient valides, et A + R = 10, le minimum exact.
+
+## Options étudiées
+
+| Option | À quoi ressemblerait AREA | Pourquoi pas pour ce projet |
+|---|---|---|
+| Ajouter des REActions artificielles à Timer (`delay`) | Le moteur devrait mettre un run en pause puis le reprendre | Aucune tâche réelle dans un service, et une pause de run complique tout le moteur |
+| Remplacer Timer par Notion, Todoist ou Trello | Une nouvelle application OAuth2 à créer et à faire valider | Plus de travail que Calendar pour le même résultat |
+| **Google Calendar** | Action « un événement commence bientôt », REAction « créer un événement » | Choisie : même application Google que Gmail |
+| Discord par webhook entrant | Poster dans un salon, mais rien lire | Pas d'Action possible |
+| **Discord par bot** | Le bot lit un salon (Action) et y poste (REAction) | Choisie |
+
+## Décision
+6 services : GitHub (webhook), Gmail, Google Calendar, Spotify, Discord (bot), Météo (clé API). A = 7, R = 6.
+
+## Conséquences acceptées
+- Calendar est une connexion distincte de Gmail (`service = 'google_calendar'`), conforme à la règle « un compte par service ».
+- Le jeton du bot Discord est global (variable d'environnement), jamais en base.
+- **Risque de sécurité à traiter** : le bot est présent sur les serveurs de tous les utilisateurs. À l'enregistrement d'un workflow, l'api doit vérifier que le salon appartient au serveur Discord de l'utilisateur. Sinon, on pourrait lire ou poster chez quelqu'un d'autre.
+- Le bot ignore ses propres messages, sinon un workflow « message → poster un message » boucle.
