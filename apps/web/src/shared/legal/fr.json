@@ -1,0 +1,101 @@
+{
+  "updated": "Dernière mise à jour : 2 décembre 2026",
+  "legalNotice": {
+    "pageTitle": "Mentions légales - AREA",
+    "title": "Mentions légales",
+    "sections": [
+      {
+        "title": "Éditeur",
+        "body": "AREA est un projet étudiant réalisé par une équipe d'Epitech dans le cadre de sa formation. Il n'a pas de but commercial."
+      },
+      {
+        "title": "Hébergement",
+        "body": "Le service est déployé avec Docker Compose. L'hébergeur sera indiqué ici en cas de mise en ligne publique."
+      },
+      {
+        "title": "Contact",
+        "body": "Pour toute question sur le service ou sur tes données, contacte l'équipe du projet."
+      },
+      {
+        "title": "Propriété intellectuelle",
+        "body": "Les logos des services cités appartiennent à leurs propriétaires et servent uniquement à désigner ces services. Les polices Inter et Space Grotesk sont sous licence SIL Open Font License."
+      }
+    ]
+  },
+  "privacy": {
+    "pageTitle": "Confidentialité - AREA",
+    "title": "Politique de confidentialité",
+    "sections": [
+      {
+        "title": "Responsable",
+        "body": "AREA est un projet étudiant réalisé par une équipe d'Epitech. Cette équipe est responsable des données traitées par le service."
+      },
+      {
+        "title": "Données de ton compte",
+        "body": "Nom d'utilisateur, adresse email et mot de passe. Ils servent à créer ton compte, à te connecter et à t'envoyer l'email de confirmation. Le mot de passe n'est jamais conservé en clair."
+      },
+      {
+        "title": "Connexion avec Google",
+        "body": "Si tu te connectes avec Google, AREA reçoit ton identifiant Google et ton adresse email. AREA ne reçoit jamais ton mot de passe Google."
+      },
+      {
+        "title": "Services connectés",
+        "body": "Quand tu connectes un service, tu autorises AREA à agir pour toi dans ce service, dans la limite des droits affichés au moment de la connexion. Ces accès sont conservés chiffrés sur le serveur et ne sont jamais envoyés à ton navigateur. Déconnecter un service supprime l'accès."
+      },
+      {
+        "title": "Historique des exécutions",
+        "body": "Pour chaque exécution d'une AREA, le service garde la date, le résultat et les données utiles au suivi, pour que tu puisses voir ce qui s'est passé."
+      },
+      {
+        "title": "Ce que ton navigateur garde",
+        "body": "Seulement ta langue préférée. Aucun outil de mesure d'audience, aucun traceur publicitaire, aucun cookie tiers. Les polices sont servies par AREA, sans appel à un service extérieur."
+      },
+      {
+        "title": "Partage des données",
+        "body": "Uniquement avec les services que tu choisis : Google si tu l'utilises pour te connecter, et chaque service que tu relies à une AREA. Rien n'est vendu ni utilisé à des fins publicitaires."
+      },
+      {
+        "title": "Durée de conservation",
+        "body": "Tes données sont gardées tant que ton compte existe. À la suppression du compte, elles sont effacées et les accès aux services connectés sont révoqués."
+      },
+      {
+        "title": "Tes droits",
+        "body": "Tu peux accéder à tes données, les corriger, les supprimer, t'opposer à leur traitement ou demander à les récupérer en contactant l'équipe. Tu peux aussi adresser une réclamation à la CNIL (cnil.fr)."
+      }
+    ]
+  },
+  "terms": {
+    "pageTitle": "Conditions d'utilisation - AREA",
+    "title": "Conditions d'utilisation",
+    "sections": [
+      {
+        "title": "Objet",
+        "body": "AREA relie des services en ligne : quand une Action se produit dans un service, une ou plusieurs REActions sont lancées automatiquement."
+      },
+      {
+        "title": "Ton compte",
+        "body": "Tu es responsable de ton mot de passe et de ce qui est fait avec ton compte. Préviens l'équipe si tu penses que quelqu'un d'autre l'a utilisé."
+      },
+      {
+        "title": "Utilisation acceptable",
+        "body": "N'utilise pas AREA pour envoyer du spam, accéder à des comptes qui ne t'appartiennent pas ou surcharger les services connectés. Les règles de chaque service connecté s'appliquent aussi."
+      },
+      {
+        "title": "Services connectés",
+        "body": "AREA agit dans les services que tu connectes, avec les droits que tu as donnés. L'équipe n'est pas responsable des changements ou des pannes de ces services."
+      },
+      {
+        "title": "Disponibilité",
+        "body": "AREA est un projet étudiant fourni tel quel, sans garantie de disponibilité. Une AREA peut échouer ou être retardée."
+      },
+      {
+        "title": "Fin d'utilisation",
+        "body": "Tu peux supprimer ton compte quand tu veux. L'équipe peut suspendre un compte qui ne respecte pas ces conditions."
+      },
+      {
+        "title": "Modifications",
+        "body": "Ces conditions peuvent changer. La date de la dernière mise à jour est indiquée en haut de la page."
+      }
+    ]
+  }
+}
