@@ -5,10 +5,15 @@
 // n'apparaît donc pas dans /about.json et ne compte pas dans S, A et R.
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import type { NodeOutput, Occurrence, PollingAction, Reaction, Service } from "../../src/services/types.js";
+import type { CallContext, NodeOutput, Occurrence, PollingAction, Reaction, Service } from "../../src/services/types.js";
 import { JobError } from "../../src/worker/errors.js";
 
 export const TEST_SERVICE_ID = "test";
+
+/** Contexte d'appel pour un test : pas d'identifiants (service à clé globale), signal jamais déclenché par défaut. */
+export function testContext(signal: AbortSignal = new AbortController().signal): CallContext {
+  return { credentials: null, signal };
+}
 
 /** Un appel reçu par une réaction : permet de compter les effets (exécutés une fois, deux fois, jamais). */
 export type TestCall = { type: string; config: unknown };
@@ -102,8 +107,7 @@ export function createTestService(): TestService {
     },
   };
 
-  // Pas encore d'AbortSignal dans l'interface des services (#103) : la réaction ne peut pas être
-  // interrompue, elle attend toute la durée demandée.
+  // Respecte le signal de l'appel, comme une vraie requête HTTP : elle s'arrête dès qu'il est déclenché.
   const slowParams = z.strictObject({ ms: z.number().int().min(0).max(60_000) });
   const slow: Reaction<typeof slowParams> = {
     type: "slow",
@@ -111,9 +115,9 @@ export function createTestService(): TestService {
     description: { fr: "Attend la durée donnée, puis réussit.", en: "Waits for the given duration, then succeeds." },
     params: slowParams,
     outputs: [{ key: "waited_ms", type: "number", description: { fr: "Durée attendue (ms)", en: "Waited duration (ms)" } }],
-    async execute(config) {
+    async execute(config, { signal }) {
       record("slow", config);
-      await sleep(config.ms);
+      await sleep(config.ms, undefined, { signal });
       return { waited_ms: config.ms };
     },
   };

@@ -21,6 +21,16 @@ export type Credentials = { accessToken: string } | null;
 /** Une occurrence détectée : `externalId` sert à la dédup (trigger_events), `output` aux étapes suivantes. */
 export type Occurrence = { externalId: string; output: NodeOutput };
 
+/**
+ * Ce que reçoit chaque appel à un service.
+ * `signal` est déclenché quand le délai de l'appel est dépassé (10 s, imposé par l'appelant via callService)
+ * ou à l'arrêt du worker : le service doit le transmettre à ses requêtes HTTP (`fetch(url, { signal })`).
+ */
+export type CallContext = { credentials: Credentials; signal: AbortSignal };
+
+/** En-têtes HTTP d'un webhook reçu, noms en minuscules (comme les donne Fastify). */
+export type WebhookHeaders = Record<string, string | undefined>;
+
 type NodeDefinition<Params extends z.ZodType> = {
   type: string;
   name: LocalizedText;
@@ -34,25 +44,34 @@ type NodeDefinition<Params extends z.ZodType> = {
 export type PollingAction<Params extends z.ZodType = z.ZodType> = NodeDefinition<Params> & {
   mode: "polling";
   /** `cursor` vaut null au premier appel : le worker garde le curseur renvoyé et ignore les occurrences (baseline). */
-  poll(config: z.infer<Params>, cursor: unknown, credentials: Credentials): Promise<{ cursor: unknown; occurrences: Occurrence[] }>;
+  poll(config: z.infer<Params>, cursor: unknown, context: CallContext): Promise<{ cursor: unknown; occurrences: Occurrence[] }>;
 };
 
 /** Déclencheur prévenu par le service lui-même (webhook). */
 export type WebhookAction<Params extends z.ZodType = z.ZodType> = NodeDefinition<Params> & {
   mode: "webhook";
   /** Crée le webhook chez le service, à l'activation. `callbackUrl` est l'URL de /webhooks/… de l'api. */
-  subscribe(config: z.infer<Params>, callbackUrl: string, credentials: Credentials): Promise<{ externalId: string; secret: string }>;
+  subscribe(config: z.infer<Params>, callbackUrl: string, context: CallContext): Promise<{ externalId: string; secret: string }>;
   /** Supprime le webhook chez le service, à la désactivation. */
-  unsubscribe(config: z.infer<Params>, externalId: string, credentials: Credentials): Promise<void>;
-  /** Transforme le corps reçu en occurrence, ou null si l'événement ne concerne pas ce déclencheur. */
-  parseEvent(body: unknown): Occurrence | null;
+  unsubscribe(config: z.infer<Params>, externalId: string, context: CallContext): Promise<void>;
+  /**
+   * Vérifie que l'appel vient bien du service : signature calculée sur le corps BRUT, octet pour octet
+   * (ex. GitHub : HMAC-SHA256 dans `x-hub-signature-256`). Appelée par la route de l'api avant tout traitement ;
+   * false = 401, rien n'est écrit.
+   */
+  verifySignature(rawBody: Buffer, headers: WebhookHeaders, secret: string): boolean;
+  /**
+   * Transforme le corps reçu en occurrence, ou null si l'événement ne concerne pas ce déclencheur.
+   * Les en-têtes servent quand le type d'événement n'est pas dans le corps (ex. `x-github-event`).
+   */
+  parseEvent(body: unknown, headers: WebhookHeaders): Occurrence | null;
 };
 
 export type Action<Params extends z.ZodType = z.ZodType> = PollingAction<Params> | WebhookAction<Params>;
 
 export type Reaction<Params extends z.ZodType = z.ZodType> = NodeDefinition<Params> & {
   /** `config` a déjà ses {{ }} résolus. Renvoie les valeurs déclarées dans `outputs`. */
-  execute(config: z.infer<Params>, credentials: Credentials): Promise<NodeOutput>;
+  execute(config: z.infer<Params>, context: CallContext): Promise<NodeOutput>;
 };
 
 export type Service = {

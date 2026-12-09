@@ -14,7 +14,7 @@ import { recordOccurrence } from "../src/triggers/occurrences.js";
 import { JobError, toStoredError } from "../src/worker/errors.js";
 import { buildTestApp } from "./helpers/app.js";
 import { seedWorkflow } from "./helpers/seed.js";
-import { createTestService, TEST_SERVICE_ID } from "./helpers/test-service.js";
+import { createTestService, TEST_SERVICE_ID, testContext } from "./helpers/test-service.js";
 
 afterAll(() => pool.end());
 
@@ -53,7 +53,7 @@ describe("contrat", () => {
     // `values` est exclue exprès : elle ne renvoie que les clés données (voir plus bas).
     for (const [type, config] of [["echo", { text: "a" }], ["slow", { ms: 0 }]] as const) {
       const node = reaction(type);
-      const output = await node.execute(node.params.parse(config), null);
+      const output = await node.execute(node.params.parse(config), testContext());
       expect(Object.keys(output).sort()).toEqual(node.outputs.map((field) => field.key).sort());
       for (const field of node.outputs) expect(typeof output[field.key]).toBe(field.type);
     }
@@ -100,27 +100,27 @@ describe("déclencheur manual", () => {
   it("le premier poll (curseur null) est un baseline : il ne renvoie rien", async () => {
     const { manual, emit } = setup();
     emit({ externalId: "avant", output: { text: "a" } });
-    expect(await manual.poll({}, null, null)).toEqual({ cursor: 1, occurrences: [] });
+    expect(await manual.poll({}, null, testContext())).toEqual({ cursor: 1, occurrences: [] });
   });
 
   it("renvoie les occurrences émises depuis le curseur, et avance le curseur", async () => {
     const { manual, emit } = setup();
-    const { cursor } = await manual.poll({}, null, null);
+    const { cursor } = await manual.poll({}, null, testContext());
 
     emit({ externalId: "1", output: { text: "a", number: 1 } }, { externalId: "2", output: { text: "b", number: 2 } });
-    const first = await manual.poll({}, cursor, null);
+    const first = await manual.poll({}, cursor, testContext());
     expect(first.cursor).toBe(2);
     expect(first.occurrences.map((occurrence) => occurrence.externalId)).toEqual(["1", "2"]);
 
-    expect(await manual.poll({}, first.cursor, null)).toEqual({ cursor: 2, occurrences: [] });
+    expect(await manual.poll({}, first.cursor, testContext())).toEqual({ cursor: 2, occurrences: [] });
   });
 
   it("relire depuis un ancien curseur renvoie les mêmes occurrences (poll annulé, comme un vrai service)", async () => {
     const { manual, emit } = setup();
     emit({ externalId: "1", output: {} });
 
-    const first = await manual.poll({}, 0, null);
-    const replay = await manual.poll({}, 0, null); // le curseur n'a pas été enregistré
+    const first = await manual.poll({}, 0, testContext());
+    const replay = await manual.poll({}, 0, testContext()); // le curseur n'a pas été enregistré
     expect(replay).toEqual(first);
   });
 
@@ -129,7 +129,7 @@ describe("déclencheur manual", () => {
     try {
       const { manual, emit } = setup();
       emit({ externalId: "1", output: { text: "a", number: 1 } });
-      for (const occurrence of (await manual.poll({}, 0, null)).occurrences) {
+      for (const occurrence of (await manual.poll({}, 0, testContext())).occurrences) {
         await recordOccurrence(db, seed.triggerNodeId, occurrence);
       }
 
@@ -144,28 +144,28 @@ describe("déclencheur manual", () => {
 describe("réactions", () => {
   it("echo renvoie le texte reçu", async () => {
     const { reaction } = setup();
-    expect(await reaction("echo").execute({ text: "bonjour" }, null)).toEqual({ text: "bonjour" });
+    expect(await reaction("echo").execute({ text: "bonjour" }, testContext())).toEqual({ text: "bonjour" });
   });
 
   it("values ne renvoie que les valeurs données, avec leur type", async () => {
     const { reaction } = setup();
-    expect(await reaction("values").execute({ number: 10, flag: false }, null)).toEqual({ number: 10, flag: false });
-    expect(await reaction("values").execute({}, null)).toEqual({});
+    expect(await reaction("values").execute({ number: 10, flag: false }, testContext())).toEqual({ number: 10, flag: false });
+    expect(await reaction("values").execute({}, testContext())).toEqual({});
     // Une clé présente mais undefined compte comme absente : elle doit pouvoir produire `missing_value`.
-    expect(Object.keys(await reaction("values").execute({ text: undefined, number: 1 }, null))).toEqual(["number"]);
+    expect(Object.keys(await reaction("values").execute({ text: undefined, number: 1 }, testContext()))).toEqual(["number"]);
   });
 
   it("fail échoue avec une JobError, au code donné ou par défaut", async () => {
     const { reaction } = setup();
     const fail = reaction("fail");
-    await expect(fail.execute({ code: "gmail_unreachable" }, null)).rejects.toThrow(new JobError("gmail_unreachable"));
-    await expect(fail.execute({}, null)).rejects.toBeInstanceOf(JobError);
-    await expect(fail.execute({}, null)).rejects.toMatchObject({ code: "test_failure" });
+    await expect(fail.execute({ code: "gmail_unreachable" }, testContext())).rejects.toThrow(new JobError("gmail_unreachable"));
+    await expect(fail.execute({}, testContext())).rejects.toBeInstanceOf(JobError);
+    await expect(fail.execute({}, testContext())).rejects.toMatchObject({ code: "test_failure" });
   });
 
   it("fail en mode raw lève une erreur quelconque, jamais stockée telle quelle", async () => {
     const { reaction } = setup();
-    const error = await reaction("fail").execute({ code: "token=SECRET", raw: true }, null).catch((e: unknown) => e);
+    const error = await reaction("fail").execute({ code: "token=SECRET", raw: true }, testContext()).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(JobError);
     expect(toStoredError(error)).toBe("internal_error");
@@ -174,15 +174,15 @@ describe("réactions", () => {
   it("slow attend au moins la durée demandée", async () => {
     const { reaction } = setup();
     const start = performance.now();
-    expect(await reaction("slow").execute({ ms: 50 }, null)).toEqual({ waited_ms: 50 });
+    expect(await reaction("slow").execute({ ms: 50 }, testContext())).toEqual({ waited_ms: 50 });
     expect(performance.now() - start).toBeGreaterThanOrEqual(45); // marge pour la précision des minuteries
   });
 
   it("chaque appel est journalisé dans l'ordre, y compris celui qui échoue", async () => {
     const { reaction, calls } = setup();
-    await reaction("echo").execute({ text: "a" }, null);
-    await reaction("fail").execute({ code: "x" }, null).catch(() => undefined);
-    await reaction("slow").execute({ ms: 0 }, null);
+    await reaction("echo").execute({ text: "a" }, testContext());
+    await reaction("fail").execute({ code: "x" }, testContext()).catch(() => undefined);
+    await reaction("slow").execute({ ms: 0 }, testContext());
 
     expect(calls).toEqual([
       { type: "echo", config: { text: "a" } },
@@ -194,7 +194,7 @@ describe("réactions", () => {
   it("le journal garde la config telle que reçue, même si l'appelant la modifie ensuite", async () => {
     const { reaction, calls } = setup();
     const config = { text: "reçu" };
-    await reaction("echo").execute(config, null);
+    await reaction("echo").execute(config, testContext());
     config.text = "modifié";
 
     expect(calls[0]!.config).toEqual({ text: "reçu" });
@@ -204,9 +204,9 @@ describe("réactions", () => {
     const first = setup();
     const second = setup();
     first.emit({ externalId: "1", output: { text: "a", number: 1 } });
-    await first.reaction("echo").execute({ text: "a" }, null);
+    await first.reaction("echo").execute({ text: "a" }, testContext());
 
-    expect((await second.manual.poll({}, 0, null)).occurrences).toEqual([]);
+    expect((await second.manual.poll({}, 0, testContext())).occurrences).toEqual([]);
     expect(second.calls).toEqual([]);
   });
 });
