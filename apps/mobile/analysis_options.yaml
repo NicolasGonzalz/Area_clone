@@ -1,0 +1,7 @@
+# Règles de l'analyseur : celles recommandées pour Flutter.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
