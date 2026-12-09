@@ -1,0 +1,162 @@
+{
+  "@@locale": "en",
+  "languageSwitch": "Language",
+  "loginTitle": "Sign in to your automations",
+  "loginSubtitle": "Follow and control your AREA from your phone.",
+  "serverLabel": "Server address",
+  "serverCheck": "Check the server",
+  "serverChecking": "Checking the server…",
+  "serverOk": "Server reachable",
+  "serverError": "Server unreachable: {reason}",
+  "@serverError": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "serverInvalid": "Enter an address starting with http:// or https://",
+  "emailLabel": "Email address",
+  "invalidEmail": "Enter a valid email address.",
+  "passwordLabel": "Password",
+  "passwordTooShort": "At least 12 characters.",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "fieldRequired": "This field is required.",
+  "loginButton": "Sign in",
+  "or": "or",
+  "oidcGoogle": "Continue with Google",
+  "oauthGithub": "Continue with GitHub",
+  "noAccount": "No account yet?",
+  "createAccount": "Create an account",
+  "notAvailable": "Not available yet",
+  "registerTitle": "Create your account",
+  "registerSubtitle": "One account to connect your services and follow your AREA.",
+  "acceptTerms": "I accept the terms of use and the privacy policy.",
+  "termsRequired": "You must accept the terms to create an account.",
+  "registerButton": "Create my account",
+  "registerDone": "Account created. A confirmation email was sent: open the link inside to activate your account.",
+  "legalTitle": "Documents",
+  "legalNotice": "Legal notice",
+  "privacy": "Privacy policy",
+  "terms": "Terms of use",
+  "errorNetwork": "Cannot reach the server. Check your connection and try again.",
+  "errorInvalidCredentials": "Incorrect email or password.",
+  "errorEmailNotVerified": "Your email address is not confirmed yet. Open the link we emailed you, then sign in again.",
+  "errorEmailTaken": "This email address is already in use.",
+  "errorServiceNotConnected": "Cannot enable: a service of this workflow is not connected.",
+  "errorNotFound": "Not found: it may have been deleted.",
+  "errorUnknown": "Something went wrong. Try again.",
+  "retry": "Try again",
+  "loading": "Loading…",
+  "cancel": "Cancel",
+  "tabWorkflows": "My AREA",
+  "tabServices": "Services",
+  "tabAccount": "Settings",
+  "workflowsEmpty": "You don't have any workflow yet. Create them from the web app.",
+  "workflowEnableLabel": "Enable “{name}”",
+  "@workflowEnableLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "runsTitle": "Runs",
+  "runsEmpty": "This workflow has not been triggered yet.",
+  "runDuration": "Duration: {seconds} s",
+  "@runDuration": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "runDetailTitle": "Run details",
+  "runSteps": "Steps",
+  "stepCondition": "Condition",
+  "servicesIntro": "Connect the services your AREA can use.",
+  "serviceConnected": "Connected",
+  "serviceRevoked": "Access revoked, reconnect it",
+  "serviceNotConnected": "Not connected",
+  "serviceNoAccount": "No connection needed",
+  "serviceActions": "Actions",
+  "serviceReactions": "Reactions",
+  "connect": "Connect",
+  "disconnect": "Disconnect",
+  "connectFromWeb": "For now, connect this service from the web app.",
+  "disconnectTitle": "Disconnect {service}?",
+  "@disconnectTitle": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnectBody": "Workflows using this service will be disabled.",
+  "accountEmail": "Email address",
+  "logout": "Sign out",
+  "confirmPasswordLabel": "Confirm password",
+  "passwordMismatch": "Passwords do not match.",
+  "hasAccount": "Already have an account?",
+  "workflowsSummary": "{total} workflows · {active} active",
+  "workflowTriggerLabel": "Trigger",
+  "workflowActiveLabel": "Active",
+  "workflowPaused": "Paused",
+  "serviceCounts": "{actions} action(s) · {reactions} reaction(s)",
+  "reconnect": "Reconnect",
+  "memberSince": "Member since",
+  "themeLabel": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeHelp": "“System” follows your device setting.",
+  "sessionLabel": "Session",
+  "sessionHelp": "Sign out on this device.",
+  "legalHelp": "What AREA does with your data and the rules of the service.",
+  "runSuccessAt": "Succeeded · {time}",
+  "runFailedAt": "Failed · {time}",
+  "runRunningAt": "Running · {time}",
+  "@workflowsSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      }
+    }
+  },
+  "@serviceCounts": {
+    "placeholders": {
+      "actions": {
+        "type": "int"
+      },
+      "reactions": {
+        "type": "int"
+      }
+    }
+  },
+  "@runSuccessAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@runFailedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@runRunningAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "accountServer": "Server"
+}
