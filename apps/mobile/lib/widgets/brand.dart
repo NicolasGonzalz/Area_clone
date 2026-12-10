@@ -68,11 +68,11 @@ class ProviderIcon extends StatelessWidget {
       child: switch (provider) {
         Provider.google => SvgPicture.string(_googleSvg, width: 20, height: 20),
         Provider.github => SvgPicture.string(
-            _githubSvg,
-            width: 20,
-            height: 20,
-            colorFilter: ColorFilter.mode(context.colors.text, BlendMode.srcIn),
-          ),
+          _githubSvg,
+          width: 20,
+          height: 20,
+          colorFilter: ColorFilter.mode(context.colors.text, BlendMode.srcIn),
+        ),
       },
     );
   }

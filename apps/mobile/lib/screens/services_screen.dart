@@ -105,17 +105,20 @@ class _ServiceCardState extends State<_ServiceCard> {
     final (String status, Color color) = !service.usesOAuth
         ? (t.serviceNoAccount, colors.textMuted)
         : connection == null
-            ? (t.serviceNotConnected, colors.textMuted)
-            : connection.active
-                ? (t.serviceConnected, colors.success)
-                : (t.serviceRevoked, colors.error);
+        ? (t.serviceNotConnected, colors.textMuted)
+        : connection.active
+        ? (t.serviceConnected, colors.success)
+        : (t.serviceRevoked, colors.error);
 
     const small = Size(0, 44); // boutons « sm » du web
     Widget? button;
     if (service.usesOAuth && connection != null && connection.active) {
       button = OutlinedButton(
         onPressed: _busy ? null : () => _disconnect(name),
-        style: OutlinedButton.styleFrom(minimumSize: small, textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: small,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
         child: Text(t.disconnect, semanticsLabel: '${t.disconnect} $name'),
       );
     } else if (service.usesOAuth) {
@@ -123,7 +126,10 @@ class _ServiceCardState extends State<_ServiceCard> {
       final text = connection == null ? t.connect : t.reconnect;
       button = FilledButton(
         onPressed: _busy ? null : _connect,
-        style: FilledButton.styleFrom(minimumSize: small, textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        style: FilledButton.styleFrom(
+          minimumSize: small,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
         child: Text(text, semanticsLabel: '$text $name'),
       );
     }
@@ -140,9 +146,15 @@ class _ServiceCardState extends State<_ServiceCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colors.text)),
+                    Text(
+                      name,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colors.text),
+                    ),
                     const SizedBox(height: 4),
-                    Text(status, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+                    Text(
+                      status,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: color),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       t.serviceCounts(service.actions.length, service.reactions.length),
@@ -156,8 +168,10 @@ class _ServiceCardState extends State<_ServiceCard> {
           ),
           if (_expanded) ...[
             const SizedBox(height: 12),
-            if (service.actions.isNotEmpty) _NodeList(title: t.serviceActions, nodes: service.actions, language: language),
-            if (service.reactions.isNotEmpty) _NodeList(title: t.serviceReactions, nodes: service.reactions, language: language),
+            if (service.actions.isNotEmpty)
+              _NodeList(title: t.serviceActions, nodes: service.actions, language: language),
+            if (service.reactions.isNotEmpty)
+              _NodeList(title: t.serviceReactions, nodes: service.reactions, language: language),
           ],
         ],
       ),
@@ -181,7 +195,10 @@ class _NodeList extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: colors.text)),
+          Text(
+            title,
+            style: TextStyle(fontWeight: FontWeight.w600, color: colors.text),
+          ),
           for (final node in nodes) Text('• ${node.name.of(language)}', style: TextStyle(color: colors.textMuted)),
         ],
       ),

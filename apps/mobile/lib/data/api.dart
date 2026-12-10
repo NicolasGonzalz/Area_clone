@@ -10,9 +10,7 @@ class ApiException implements Exception {
   const ApiException(this.status, this.code);
 
   /// Serveur injoignable, délai dépassé ou réponse illisible.
-  const ApiException.network()
-      : status = 0,
-        code = 'network';
+  const ApiException.network() : status = 0, code = 'network';
 
   /// Code HTTP, 0 pour un problème réseau.
   final int status;
@@ -51,8 +49,8 @@ abstract class AreaApi {
 /// Appels HTTP vers le serveur AREA, routes et corps tels que décrits dans apps/server/openapi.yaml.
 class HttpAreaApi extends AreaApi {
   HttpAreaApi(String baseUrl, {http.Client? client})
-      : _base = baseUrl.trim().replaceAll(RegExp(r'/+$'), ''),
-        _client = client ?? http.Client();
+    : _base = baseUrl.trim().replaceAll(RegExp(r'/+$'), ''),
+      _client = client ?? http.Client();
 
   final String _base;
   final http.Client _client;
@@ -104,11 +102,9 @@ class HttpAreaApi extends AreaApi {
       Session.fromJson(await _object('POST', '/auth/token', body: {'email': email, 'password': password}));
 
   @override
-  Future<User> register(String email, String password) async => User.fromJson(await _object(
-        'POST',
-        '/auth/register',
-        body: {'email': email, 'password': password, 'accepted_terms': true},
-      ));
+  Future<User> register(String email, String password) async => User.fromJson(
+    await _object('POST', '/auth/register', body: {'email': email, 'password': password, 'accepted_terms': true}),
+  );
 
   @override
   Future<User> me() async => User.fromJson(await _object('GET', '/me'));
@@ -129,12 +125,12 @@ class HttpAreaApi extends AreaApi {
   Future<void> disconnect(String service) => _send('DELETE', '/connections/${Uri.encodeComponent(service)}');
 
   @override
-  Future<List<WorkflowSummary>> workflows() async =>
-      (await _list('/workflows')).map(WorkflowSummary.fromJson).toList();
+  Future<List<WorkflowSummary>> workflows() async => (await _list('/workflows')).map(WorkflowSummary.fromJson).toList();
 
   @override
   Future<WorkflowSummary> setEnabled(String workflowId, bool enabled) async => WorkflowSummary.fromJson(
-      await _object('POST', '/workflows/${Uri.encodeComponent(workflowId)}/${enabled ? 'enable' : 'disable'}'));
+    await _object('POST', '/workflows/${Uri.encodeComponent(workflowId)}/${enabled ? 'enable' : 'disable'}'),
+  );
 
   @override
   Future<List<Run>> runs(String workflowId) async =>

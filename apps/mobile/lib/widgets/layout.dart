@@ -14,7 +14,10 @@ class AreaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }
@@ -61,7 +64,10 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(radiusSm)),
-      child: Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: foreground)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: foreground),
+      ),
     );
   }
 }

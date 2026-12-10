@@ -15,10 +15,30 @@ class FakeAreaApi extends AreaApi {
   User? _user;
 
   final _connections = [
-    {'service': 'github', 'status': 'active', 'scopes': ['repo'], 'created_at': '2026-11-20T09:05:00Z'},
-    {'service': 'gmail', 'status': 'active', 'scopes': ['gmail.send'], 'created_at': '2026-11-20T09:06:00Z'},
-    {'service': 'discord', 'status': 'active', 'scopes': ['bot'], 'created_at': '2026-11-20T09:07:00Z'},
-    {'service': 'spotify', 'status': 'revoked', 'scopes': ['user-library-read'], 'created_at': '2026-11-20T09:08:00Z'},
+    {
+      'service': 'github',
+      'status': 'active',
+      'scopes': ['repo'],
+      'created_at': '2026-11-20T09:05:00Z',
+    },
+    {
+      'service': 'gmail',
+      'status': 'active',
+      'scopes': ['gmail.send'],
+      'created_at': '2026-11-20T09:06:00Z',
+    },
+    {
+      'service': 'discord',
+      'status': 'active',
+      'scopes': ['bot'],
+      'created_at': '2026-11-20T09:07:00Z',
+    },
+    {
+      'service': 'spotify',
+      'status': 'revoked',
+      'scopes': ['user-library-read'],
+      'created_at': '2026-11-20T09:08:00Z',
+    },
   ];
 
   final _workflows = [
@@ -29,12 +49,12 @@ class FakeAreaApi extends AreaApi {
   ];
 
   static Map<String, Object?> _workflow(String n, String name, bool enabled, String service, String type) => {
-        'id': '10000000-0000-4000-8000-00000000000$n',
-        'name': name,
-        'enabled': enabled,
-        'created_at': '2026-11-21T10:00:00Z',
-        'trigger': {'service': service, 'type': type},
-      };
+    'id': '10000000-0000-4000-8000-00000000000$n',
+    'name': name,
+    'enabled': enabled,
+    'created_at': '2026-11-21T10:00:00Z',
+    'trigger': {'service': service, 'type': type},
+  };
 
   // Chaque run garde ses étapes : la liste n'en montre que l'en-tête, le détail montre tout.
   static final _runs = <Map<String, Object?>>[
@@ -85,19 +105,24 @@ class FakeAreaApi extends AreaApi {
   ];
 
   static Map<String, Object?> _step(String key, String service, String type, {String? error}) => {
-        'node_key': key,
-        'service': service,
-        'type': type,
-        'status': error == null ? 'success' : 'failed',
-        'input': null,
-        'output': null,
-        'error': error,
-      };
+    'node_key': key,
+    'service': service,
+    'type': type,
+    'status': error == null ? 'success' : 'failed',
+    'input': null,
+    'output': null,
+    'error': error,
+  };
 
   static Map<String, Object?> _text(String fr, String en) => {'fr': fr, 'en': en};
 
-  static Map<String, Object?> _node(String type, String fr, String en) =>
-      {'type': type, 'name': _text(fr, en), 'description': _text(fr, en), 'params': {}, 'outputs': []};
+  static Map<String, Object?> _node(String type, String fr, String en) => {
+    'type': type,
+    'name': _text(fr, en),
+    'description': _text(fr, en),
+    'params': {},
+    'outputs': [],
+  };
 
   // Services, Actions et REActions de doc/product-scope.md.
   static final _catalog = [
@@ -155,7 +180,12 @@ class FakeAreaApi extends AreaApi {
   Future<Session> login(String email, String password) async {
     await _wait();
     if (password != _password) throw const ApiException(401, 'invalid_credentials');
-    _user = User(id: '00000000-0000-4000-8000-000000000001', email: email, emailVerified: true, createdAt: DateTime(2026, 11, 20));
+    _user = User(
+      id: '00000000-0000-4000-8000-000000000001',
+      email: email,
+      emailVerified: true,
+      createdAt: DateTime(2026, 11, 20),
+    );
     return Session(token: 'fake-token', expiresAt: DateTime.now().add(const Duration(days: 30)));
   }
 
@@ -163,7 +193,12 @@ class FakeAreaApi extends AreaApi {
   Future<User> register(String email, String password) async {
     await _wait();
     if (email == 'pris@example.com') throw const ApiException(409, 'email_taken');
-    return User(id: '00000000-0000-4000-8000-000000000002', email: email, emailVerified: false, createdAt: DateTime.now());
+    return User(
+      id: '00000000-0000-4000-8000-000000000002',
+      email: email,
+      emailVerified: false,
+      createdAt: DateTime.now(),
+    );
   }
 
   @override
@@ -171,7 +206,12 @@ class FakeAreaApi extends AreaApi {
     await _wait();
     _requireSession();
     return _user ??
-        User(id: '00000000-0000-4000-8000-000000000001', email: 'demo@area.dev', emailVerified: true, createdAt: DateTime(2026, 11, 20));
+        User(
+          id: '00000000-0000-4000-8000-000000000001',
+          email: 'demo@area.dev',
+          emailVerified: true,
+          createdAt: DateTime(2026, 11, 20),
+        );
   }
 
   @override
@@ -211,7 +251,10 @@ class FakeAreaApi extends AreaApi {
   Future<WorkflowSummary> setEnabled(String workflowId, bool enabled) async {
     await _wait();
     _requireSession();
-    final workflow = _workflows.firstWhere((w) => w['id'] == workflowId, orElse: () => throw const ApiException(404, 'not_found'));
+    final workflow = _workflows.firstWhere(
+      (w) => w['id'] == workflowId,
+      orElse: () => throw const ApiException(404, 'not_found'),
+    );
     // Comme le vrai serveur : impossible d'activer un workflow dont le service n'est plus connecté.
     final service = (workflow['trigger'] as Map)['service'];
     final revoked = _connections.any((c) => c['service'] == service && c['status'] == 'revoked');

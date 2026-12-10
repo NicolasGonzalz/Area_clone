@@ -65,7 +65,11 @@ class _LoadViewState<T> extends State<LoadView<T>> {
             children: [
               Semantics(
                 liveRegion: true,
-                child: Text(errorMessage(t, _error!), textAlign: TextAlign.center, style: TextStyle(color: context.colors.error, fontSize: 16)),
+                child: Text(
+                  errorMessage(t, _error!),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.colors.error, fontSize: 16),
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton(onPressed: _reload, child: Text(t.retry)),

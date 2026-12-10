@@ -40,11 +40,16 @@ class LegalScreen extends StatelessWidget {
                       const SizedBox(height: 20),
                       Semantics(
                         header: true,
-                        child: Text(section['title'] as String,
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.colors.text)),
+                        child: Text(
+                          section['title'] as String,
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.colors.text),
+                        ),
                       ),
                       const SizedBox(height: 6),
-                      Text(section['body'] as String, style: TextStyle(fontSize: 16, height: 1.4, color: context.colors.text)),
+                      Text(
+                        section['body'] as String,
+                        style: TextStyle(fontSize: 16, height: 1.4, color: context.colors.text),
+                      ),
                     ],
                   ],
                 ),

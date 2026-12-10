@@ -155,7 +155,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     height: fieldHeight,
                     child: OutlinedButton(
                       onPressed: _serverResult.status == ServerStatus.checking ? null : _verifyServer,
-                      style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(fieldHeight, fieldHeight)),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(fieldHeight, fieldHeight),
+                      ),
                       child: _serverResult.status == ServerStatus.checking
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                           : Icon(Icons.check, color: colors.success, semanticLabel: t.serverCheck),
@@ -206,7 +209,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     ? SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: colors.textInverse, semanticsLabel: t.loading),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: colors.textInverse,
+                          semanticsLabel: t.loading,
+                        ),
                       )
                     : Text(t.loginButton),
               ),
@@ -258,7 +265,10 @@ class _ServerStatusText extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       // liveRegion : TalkBack annonce le résultat sans que l'utilisateur ait à le chercher.
-      child: Semantics(liveRegion: true, child: Text(text, style: TextStyle(color: color, fontSize: 14))),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(text, style: TextStyle(color: color, fontSize: 14)),
+      ),
     );
   }
 }

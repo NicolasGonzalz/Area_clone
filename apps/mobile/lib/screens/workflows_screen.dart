@@ -103,7 +103,10 @@ class _WorkflowCardState extends State<_WorkflowCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_workflow.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.text)),
+                Text(
+                  _workflow.name,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.text),
+                ),
                 const SizedBox(height: 8),
                 Text(t.workflowTriggerLabel, style: label),
                 Text('$serviceName · $actionName', style: TextStyle(color: colors.text)),
