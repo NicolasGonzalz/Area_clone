@@ -1,26 +1,16 @@
 // FAUSSE API DE DÉVELOPPEMENT (VITE_MOCK_API=true) - À SUPPRIMER quand le back implémente ces routes.
-// Imite les réponses du contrat openapi.yaml, en mémoire. La « session » est gardée dans sessionStorage
-// pour survivre à un rechargement, comme le ferait le cookie du vrai serveur.
-import { http, HttpResponse } from 'msw'
+// Ne répond qu'aux routes du contrat que le serveur n'a pas encore. Les autres partent vers le vrai back :
+// /health, /about.json, /auth/register, /auth/verify-email, /auth/login, /auth/logout et GET /me.
+// Retirer chaque handler dès que la route correspondante existe côté serveur.
+import { bypass, http, HttpResponse } from 'msw'
 import type { components } from '../shared/api/schema'
-import { catalog, connections, runs, user, workflows } from './data'
+import { connections, runs, workflows } from './data'
 
 type WorkflowInput = components['schemas']['WorkflowInput']
 
 const api = (path: string) => `*/api${path}`
-const sessionKey = 'area.mock.session'
-
-function isLoggedIn() {
-  return sessionStorage.getItem(sessionKey) === '1'
-}
-
-function setLoggedIn(value: boolean) {
-  if (value) sessionStorage.setItem(sessionKey, '1')
-  else sessionStorage.removeItem(sessionKey)
-}
 
 const error = (status: number, code: string) => HttpResponse.json({ error: code, message: `mock: ${code}` }, { status })
-const unauthorized = () => error(401, 'unauthorized')
 
 function summary(workflow: (typeof workflows)[number]) {
   const { id, name, enabled, created_at, trigger } = workflow
@@ -32,33 +22,13 @@ function findWorkflow(id: unknown) {
 }
 
 export const handlers = [
-  http.get(api('/health'), () => HttpResponse.json({ status: 'ok', version: 'mock' })),
-  http.get(api('/about.json'), () => HttpResponse.json(catalog)),
-
-  http.post(api('/auth/login'), () => {
-    setLoggedIn(true)
-    return new HttpResponse(null, { status: 204 })
-  }),
-  http.post(api('/auth/logout'), () => {
-    setLoggedIn(false)
-    return new HttpResponse(null, { status: 204 })
-  }),
-  http.post(api('/auth/register'), async ({ request }) => {
-    const body = (await request.json()) as { email: string }
-    return HttpResponse.json({ ...user, email: body.email, email_verified: false }, { status: 201 })
-  }),
-  http.post(api('/auth/verify-email'), () => new HttpResponse(null, { status: 204 })),
-  http.get(api('/auth/oidc/:provider/authorize'), () => {
-    setLoggedIn(true)
-    return HttpResponse.json({ url: `${window.location.origin}/auth/callback` })
-  }),
-  http.get(api('/me'), () => (isLoggedIn() ? HttpResponse.json(user) : unauthorized())),
-  http.delete(api('/me'), () => {
-    setLoggedIn(false)
+  // DELETE /me n'est pas encore dans le contrat : on ferme au moins la vraie session.
+  http.delete(api('/me'), async ({ request }) => {
+    await fetch(bypass(new URL('/api/auth/logout', request.url), { method: 'POST' }))
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get(api('/connections'), () => (isLoggedIn() ? HttpResponse.json(connections) : unauthorized())),
+  http.get(api('/connections'), () => HttpResponse.json(connections)),
   http.get(api('/connections/:service/authorize'), ({ params }) => {
     const existing = connections.find((item) => item.service === params.service)
     if (existing) existing.status = 'active'
@@ -72,7 +42,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get(api('/workflows'), () => (isLoggedIn() ? HttpResponse.json(workflows.map(summary)) : unauthorized())),
+  http.get(api('/workflows'), () => HttpResponse.json(workflows.map(summary))),
   http.post(api('/workflows'), async ({ request }) => {
     const input = (await request.json()) as WorkflowInput
     const workflow = { ...input, id: crypto.randomUUID(), enabled: false, created_at: new Date().toISOString() }
