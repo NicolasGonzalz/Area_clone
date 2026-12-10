@@ -15,7 +15,7 @@ jobs:
         run: echo "Lint / tests / build à brancher une fois les stacks choisies"
   mirror:
     name: Mirror to Epitech repository
-    needs: [checks, server, web]
+    needs: [checks, server, web, mobile]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -87,3 +87,30 @@ jobs:
       - run: npm audit --audit-level=high
       - name: Build de l'image Docker
         run: docker build -t area-web .
+
+  mobile:
+    name: Mobile (format, analyze, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      # Java 17 : version attendue par le build Gradle d'Android (android/app/build.gradle.kts).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # lib/l10n/app_localizations*.dart est généré par flutter pub get : pas vérifié.
+      - name: Format (dart format, 120 colonnes)
+        run: dart format --output=none --set-exit-if-changed $(find lib test -name '*.dart' -not -path 'lib/l10n/*')
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build de l'APK
+        run: flutter build apk --release
