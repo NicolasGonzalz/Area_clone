@@ -42,7 +42,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   try {
     response = await fetch(apiUrl(path), {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init.headers },
+      // Le serveur refuse un Content-Type JSON sans corps (logout, enable, disable).
+      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
       credentials: 'same-origin',
       signal: AbortSignal.timeout(timeoutMs),
     })
