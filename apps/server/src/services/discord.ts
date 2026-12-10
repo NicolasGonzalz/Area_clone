@@ -127,6 +127,7 @@ export function createDiscordService(dependencies: DiscordDependencies = {}): Se
       "Fires for each text message posted by a person in the channel. Bot messages, system messages and messages without text (attachment only) are ignored.",
     ),
     params: newMessageParams,
+    literalParams: ["channel_id"],
     outputs: [
       { key: "content", type: "string", description: text("Texte du message", "Message text") },
       { key: "author", type: "string", description: text("Nom de l'auteur", "Author name") },
@@ -187,6 +188,7 @@ export function createDiscordService(dependencies: DiscordDependencies = {}): Se
       "The bot posts the text in the channel. No mention notifies anyone (@everyone, @here, roles, members).",
     ),
     params: sendMessageParams,
+    literalParams: ["channel_id"],
     outputs: [
       { key: "message_id", type: "string", description: text("Identifiant du message envoyé", "Sent message id") },
       { key: "channel_id", type: "string", description: text("Identifiant du salon", "Channel id") },

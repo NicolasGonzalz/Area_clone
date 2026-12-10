@@ -37,6 +37,12 @@ type NodeDefinition<Params extends z.ZodType> = {
   description: LocalizedText;
   /** Paramètres de `config`. Sert à valider à l'enregistrement et devient le JSON Schema de /about.json. */
   params: Params;
+  /**
+   * Paramètres à écrire en dur : une référence {{ }} y est refusée à l'enregistrement. Pour ceux que l'api
+   * vérifie à l'enregistrement (ex. le salon Discord, qui doit appartenir au serveur de l'utilisateur) :
+   * une valeur connue seulement à l'exécution contournerait cette vérification.
+   */
+  literalParams?: string[];
   outputs: OutputField[];
 };
 
