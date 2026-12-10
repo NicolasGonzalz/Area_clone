@@ -316,7 +316,9 @@ export interface paths {
         put?: never;
         /**
          * Créer un workflow
-         * @description Le workflow est validé entièrement ; s'il est invalide, rien n'est enregistré. Il est créé désactivé.
+         * @description Le workflow est validé entièrement ; s'il est invalide, rien n'est enregistré : 422 `workflow_invalid`,
+         *     avec une entrée de `details` par erreur (`path` : emplacement dans le corps, ex. `steps[0].config.subject`).
+         *     Il est créé désactivé.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -336,12 +338,16 @@ export interface paths {
         get: operations["getWorkflow"];
         /**
          * Remplacer un workflow
-         * @description Remplace le workflow entier. Changer le service ou le type du déclencheur est refusé (422,
-         *     `trigger_changed`) : il faut créer un nouveau workflow.
+         * @description Remplace le workflow entier, validé comme à la création (422 `workflow_invalid`). Refusé aussi :
+         *     - un workflow activé (422 `workflow_enabled`) : il faut d'abord le désactiver ;
+         *     - un changement du service ou du type du déclencheur (422 `trigger_changed`) : il faut créer un nouveau workflow.
          */
         put: operations["updateWorkflow"];
         post?: never;
-        /** Supprimer un workflow */
+        /**
+         * Supprimer un workflow
+         * @description Un workflow activé est refusé (422 `workflow_enabled`) : il faut d'abord le désactiver.
+         */
         delete: operations["deleteWorkflow"];
         options?: never;
         head?: never;
@@ -1251,6 +1257,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     enableWorkflow: {

@@ -1,6 +1,9 @@
 // Validation du sens d'un workflow (#32, #33) : fonction pure, testée sans base ni HTTP.
 // Catalogue : le service de test (déclencheur `manual` qui produit text et number ; réactions echo, values, slow…).
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { createDiscordService } from "../src/services/discord.js";
+import { services as registered } from "../src/services/registry.js";
 import type { WorkflowInput } from "../src/workflows/types.js";
 import { validateWorkflow } from "../src/workflows/validate.js";
 import { createTestService } from "./helpers/test-service.js";
@@ -102,5 +105,44 @@ describe("structure", () => {
 
   it("renvoie toutes les erreurs d'un coup", () => {
     expect(issuesOf({ steps: [echo("a", "{{ b.text }}"), { key: "b", service: "test", type: "nope", config: {} }] })).toHaveLength(2);
+  });
+});
+
+// #128 : le bot Discord est sur les serveurs de tous les utilisateurs. Le salon est vérifié à l'enregistrement,
+// donc il doit y être connu : une référence ne serait résolue qu'à l'exécution et contournerait la vérification.
+describe("paramètres à écrire en dur (literalParams)", () => {
+  const withDiscord = [...services, createDiscordService()];
+  const CHANNEL = "123456789012345678";
+  const send = (channel_id: string) => ({ key: "post", service: "discord", type: "send_message", config: { channel_id, content: "{{ trigger.text }}" } });
+  const issuesWith = (input: Partial<WorkflowInput>) => validateWorkflow({ name: "w", trigger, steps: [], ...input }, withDiscord);
+
+  it("refuse une référence dans le salon d'une réaction, avec une seule erreur sur le champ", () => {
+    const issues = issuesWith({ steps: [send("{{ trigger.text }}")] });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ path: "steps[0].config.channel_id", message: expect.stringContaining("en dur") });
+  });
+
+  it("refuse une référence dans le salon du déclencheur, et même une référence mal écrite", () => {
+    const listen = (channel_id: string) => ({ service: "discord", type: "new_message", config: { channel_id } });
+    for (const channel of ["{{ trigger.text }}", "{{ trigger"]) {
+      expect(issuesWith({ trigger: listen(channel), steps: [echo("a", "x")] })).toEqual([
+        { path: "trigger.config.channel_id", message: expect.stringContaining("en dur") },
+      ]);
+    }
+  });
+
+  it("accepte un salon écrit en dur, même si un autre champ du nœud contient une référence", () => {
+    expect(issuesWith({ steps: [send(CHANNEL)] })).toEqual([]);
+  });
+
+  it("ne déclare que des paramètres qui existent (une faute de frappe désactiverait la protection en silence)", () => {
+    for (const service of registered) {
+      for (const node of [...service.actions, ...service.reactions]) {
+        if (!node.literalParams) continue;
+        expect(node.params, `${service.id}/${node.type}`).toBeInstanceOf(z.ZodObject);
+        const shape = Object.keys((node.params as z.ZodObject).shape);
+        expect(shape, `${service.id}/${node.type}`).toEqual(expect.arrayContaining(node.literalParams));
+      }
+    }
   });
 });
