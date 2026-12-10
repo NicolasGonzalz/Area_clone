@@ -57,7 +57,7 @@ soit retirée, et la décision est notée.
 | Risque | Effet | Ce que nous faisons |
 |---|---|---|
 | Le back concentre le chemin critique (moteur, auth, services) | Retard de la démo MVP | Deux personnes sur le back. Le web et le mobile avancent sur des données simulées tant que les routes n'existent pas. |
-| Kotlin est nouveau pour le responsable mobile | Le mobile prend du retard | Écrans simples d'abord. Les services et l'historique mobile sont décalés au Final. |
+| Routes du back utiles au mobile pas encore livrées (activation, historique, connexions aux services) | Écrans mobiles prêts mais non branchés au vrai serveur | Les écrans tournent sur un faux serveur au format du contrat (`FAKE_API=true`). Chaque écran est branché dès que sa route existe, sans changement d'interface. |
 | Webhook GitHub injoignable en local | Pas de déclencheur GitHub en démo | Tunnel (Cloudflare Tunnel) et vidéo de secours. |
 | Applications Spotify et Google en mode test | Comptes à reconnecter, utilisateurs limités | Comptes de démo ajoutés à l'avance, reconnexion la veille. |
 | Vacances entre le MVP et le Final | Peu d'avancement | Dates du Final provisoires, à confirmer à la reprise. |
@@ -73,3 +73,5 @@ soit retirée, et la décision est notée.
 | 02/12 | Services fixés : GitHub, Gmail, Calendar, Discord, Spotify, Météo | Cas d'usage réels de l'équipe ([product-scope.md](product-scope.md)) | MVP limité à GitHub, Gmail et Discord. Calendar, Spotify et Météo passent au Final. |
 | 02/12 | Services et historique mobile décalés au Final | Charge du mobile (Kotlin à apprendre, infra, SEC-AUTH) | Le mobile du MVP couvre connexion et liste des workflows. |
 | 02/12 | Ajout de la connexion GitHub (OAuth2) et d'une route d'échange OIDC pour le mobile | Le web a déjà le bouton GitHub. Le mobile ne peut pas lire le cookie de session. | Deux tâches back de plus, la connexion GitHub au Final. |
+| 09/12 | Mobile : Kotlin + Compose remplacé par Flutter | Même écran de connexion écrit dans les deux technologies : un seul langage à maîtriser, tests sans émulateur, hot reload ([selection-front-end.md](selection-front-end.md#révision-du-0912--passage-à-flutter)) | Environ 2 jours pour refaire le premier écran. Plugins tiers à suivre dans SEC-DEPS. iOS devient possible sans réécriture. |
+| 09/12 | Services et historique mobile ramenés au MVP | La bascule vers Flutter a accéléré le mobile : tous les écrans sont finis sur le faux serveur | Le mobile du MVP couvre connexion, inscription, workflows, historique, services et paramètres. Le branchement attend les routes du back. |
