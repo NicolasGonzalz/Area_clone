@@ -88,9 +88,11 @@ describe('WorkflowsPage', () => {
 
   it('se déconnecte', async () => {
     let loggedOut = false
+    let contentType: string | null = ''
     server.use(
       http.get(workflowsUrl, () => HttpResponse.json([])),
-      http.post('*/api/auth/logout', () => {
+      http.post('*/api/auth/logout', ({ request }) => {
+        contentType = request.headers.get('content-type')
         loggedOut = true
         loggedIn = false
         return new HttpResponse(null, { status: 204 })
@@ -102,5 +104,6 @@ describe('WorkflowsPage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(loggedOut).toBe(true)
+    expect(contentType).toBeNull()
   })
 })
