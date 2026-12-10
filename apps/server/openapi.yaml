@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -429,7 +429,10 @@ paths:
       tags: [workflows]
       operationId: createWorkflow
       summary: Créer un workflow
-      description: Le workflow est validé entièrement ; s'il est invalide, rien n'est enregistré. Il est créé désactivé.
+      description: |
+        Le workflow est validé entièrement ; s'il est invalide, rien n'est enregistré : 422 `workflow_invalid`,
+        avec une entrée de `details` par erreur (`path` : emplacement dans le corps, ex. `steps[0].config.subject`).
+        Il est créé désactivé.
       requestBody:
         required: true
         content:
@@ -477,8 +480,9 @@ paths:
       operationId: updateWorkflow
       summary: Remplacer un workflow
       description: |
-        Remplace le workflow entier. Changer le service ou le type du déclencheur est refusé (422,
-        `trigger_changed`) : il faut créer un nouveau workflow.
+        Remplace le workflow entier, validé comme à la création (422 `workflow_invalid`). Refusé aussi :
+        - un workflow activé (422 `workflow_enabled`) : il faut d'abord le désactiver ;
+        - un changement du service ou du type du déclencheur (422 `trigger_changed`) : il faut créer un nouveau workflow.
       parameters:
         - $ref: "#/components/parameters/WorkflowId"
       requestBody:
@@ -510,6 +514,7 @@ paths:
       tags: [workflows]
       operationId: deleteWorkflow
       summary: Supprimer un workflow
+      description: "Un workflow activé est refusé (422 `workflow_enabled`) : il faut d'abord le désactiver."
       parameters:
         - $ref: "#/components/parameters/WorkflowId"
       responses:
@@ -519,6 +524,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
 
   /workflows/{workflowId}/enable:
     post:
