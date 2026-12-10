@@ -63,7 +63,7 @@ src/
     styles/       tokens.css (couleurs, tailles, espacements, thème sombre) et reset.css
     theme/        choix du thème (système, clair, sombre)
     ui/           composants génériques basés sur React Aria (Button, TextField...)
-  test/           configuration des tests (MSW, rendu d'une route)
+  test/           configuration des tests (MSW, rendu d'une route) et données fixes (fixtures.ts)
 ```
 
 Une feature ne va pas chercher les fichiers internes d'une autre feature. Ce qui est partagé va dans `shared/`.
@@ -75,19 +75,33 @@ nginx fait la même chose vers le conteneur `api`.
 Les types des requêtes et réponses sont générés depuis le contrat dans `src/shared/api/schema.d.ts` : ne pas
 les écrire à la main, relancer `npm run gen:api` quand `openapi.yaml` change (la CI vérifie qu'ils sont à jour).
 
-### Fausse API de développement (en attendant le back)
+### Lancer le back pour le développement
 
-Tant que le serveur n'implémente pas les routes du contrat, on peut faire tourner tout le site avec une
-fausse API (MSW) en créant `apps/web/.env.development.local` (ignoré par git) :
+La connexion, l'inscription, la confirmation de l'email et le catalogue passent par le vrai serveur. Depuis
+la racine du dépôt :
+
+```bash
+WEB_URL=http://localhost:5173 docker compose up --build postgres migrate mailpit api
+```
+
+`WEB_URL` indique au serveur l'adresse du front : c'est la seule origine acceptée avec le cookie de session,
+et l'adresse des liens envoyés par mail. Les mails de confirmation arrivent dans Mailpit, sur
+http://localhost:8025.
+
+### Fausse API pour les routes pas encore codées
+
+Les routes que le serveur n'a pas encore (workflows, services connectés, exécutions, connexion Google,
+suppression du compte) peuvent être simulées avec MSW en créant `apps/web/.env.development.local` (ignoré
+par git) :
 
 ```
 VITE_MOCK_API=true
 ```
 
-puis en relançant `npm run dev`. N'importe quel email et mot de passe permettent de se connecter, et les
-données viennent de `src/mocks/` (catalogue d'exemple, 4 AREA, services connectés). Ce mode n'existe
-qu'avec `npm run dev` : `src/mocks/` et le service worker sont absents du build de production. Supprimer le
-fichier pour revenir au vrai serveur.
+puis en relançant `npm run dev`. La fausse API ne répond qu'à ces routes, avec les données de `src/mocks/`
+(4 AREA construites sur les services du vrai catalogue) ; tout le reste part vers le vrai serveur. Retirer
+chaque handler de `src/mocks/handlers.ts` dès que la route existe côté back. Ce mode n'existe qu'avec
+`npm run dev` : `src/mocks/` et le service worker sont absents du build de production.
 
 Les valeurs que le back ne fournit pas encore (statistiques sur 7 jours, nombre d'étapes, dernière exécution)
 sont dans `src/features/workflows/api/placeholders.ts`, marquées « À REMPLACER », et ne s'affichent qu'avec
@@ -112,8 +126,9 @@ http://localhost:8080.
 
 ## État actuel
 
-Le front suit le contrat `apps/server/openapi.yaml` (version 0.2.0). Côté serveur, seules `/health` et
-`/about.json` existent pour l'instant : utiliser la fausse API pour voir les autres écrans.
+Le front suit le contrat `apps/server/openapi.yaml` (version 0.2.0). Côté serveur, existent `/health`,
+`/about.json`, l'inscription, la confirmation de l'email, la connexion, la déconnexion et `GET /me` : le front
+les utilise directement. Les autres écrans passent par la fausse API en attendant le back.
 
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
