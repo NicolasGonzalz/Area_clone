@@ -14,7 +14,10 @@ class FieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       // ExcludeSemantics : le champ annonce déjà ce texte (hintText), on évite la double lecture.
       child: ExcludeSemantics(
-        child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: context.colors.text)),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: context.colors.text),
+        ),
       ),
     );
   }
@@ -34,7 +37,10 @@ class ErrorBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(color: colors.errorSoft, borderRadius: BorderRadius.circular(radiusMd)),
-        child: Text(message, style: TextStyle(color: colors.error, fontWeight: FontWeight.w500)),
+        child: Text(
+          message,
+          style: TextStyle(color: colors.error, fontWeight: FontWeight.w500),
+        ),
       ),
     );
   }
@@ -78,7 +84,10 @@ class AuthSwitchLink extends StatelessWidget {
         Text(text, style: TextStyle(color: context.colors.textMuted)),
         TextButton(
           onPressed: onPressed,
-          child: Text(link, style: const TextStyle(fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+          child: Text(
+            link,
+            style: const TextStyle(fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
+          ),
         ),
       ],
     );

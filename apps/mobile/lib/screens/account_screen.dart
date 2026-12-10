@@ -30,7 +30,8 @@ class AccountScreen extends StatelessWidget {
         _Section(
           children: [
             _Info(label: t.accountEmail, value: user?.email ?? ''),
-            if (user != null) _Info(label: t.memberSince, value: MaterialLocalizations.of(context).formatFullDate(user.createdAt)),
+            if (user != null)
+              _Info(label: t.memberSince, value: MaterialLocalizations.of(context).formatFullDate(user.createdAt)),
             _Info(label: t.accountServer, value: scope.server),
           ],
         ),
@@ -88,7 +89,10 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, child) in children.indexed) ...[if (i > 0 && child is! ListTile) const SizedBox(height: 16), child],
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0 && child is! ListTile) const SizedBox(height: 16),
+            child,
+          ],
         ],
       ),
     );
@@ -109,7 +113,10 @@ class _Info extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: TextStyle(fontSize: 14, color: colors.textMuted)),
-        Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: colors.text)),
+        Text(
+          value,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: colors.text),
+        ),
       ],
     );
   }
@@ -129,7 +136,13 @@ class _Setting extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(header: true, child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.text))),
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.text),
+          ),
+        ),
         if (help != null) Text(help!, style: TextStyle(fontSize: 14, color: colors.textMuted)),
         if (child != null) ...[const SizedBox(height: 8), child!],
       ],

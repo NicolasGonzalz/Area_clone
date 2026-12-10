@@ -33,11 +33,11 @@ class User {
   const User({required this.id, required this.email, required this.emailVerified, required this.createdAt});
 
   factory User.fromJson(Map<String, dynamic> json) => User(
-        id: json['id'] as String,
-        email: json['email'] as String,
-        emailVerified: json['email_verified'] as bool,
-        createdAt: _date(json['created_at']),
-      );
+    id: json['id'] as String,
+    email: json['email'] as String,
+    emailVerified: json['email_verified'] as bool,
+    createdAt: _date(json['created_at']),
+  );
 
   final String id;
   final String email;
@@ -51,10 +51,10 @@ class CatalogNode {
   const CatalogNode({required this.type, required this.name, required this.description});
 
   factory CatalogNode.fromJson(Map<String, dynamic> json) => CatalogNode(
-        type: json['type'] as String,
-        name: LocalizedText.fromJson(json['name'] as Map<String, dynamic>),
-        description: LocalizedText.fromJson(json['description'] as Map<String, dynamic>),
-      );
+    type: json['type'] as String,
+    name: LocalizedText.fromJson(json['name'] as Map<String, dynamic>),
+    description: LocalizedText.fromJson(json['description'] as Map<String, dynamic>),
+  );
 
   final String type;
   final LocalizedText name;
@@ -72,12 +72,12 @@ class CatalogService {
   });
 
   factory CatalogService.fromJson(Map<String, dynamic> json) => CatalogService(
-        id: json['id'] as String,
-        name: LocalizedText.fromJson(json['name'] as Map<String, dynamic>),
-        usesOAuth: json['auth'] == 'oauth2',
-        actions: _nodes(json['actions']),
-        reactions: _nodes(json['reactions']),
-      );
+    id: json['id'] as String,
+    name: LocalizedText.fromJson(json['name'] as Map<String, dynamic>),
+    usesOAuth: json['auth'] == 'oauth2',
+    actions: _nodes(json['actions']),
+    reactions: _nodes(json['reactions']),
+  );
 
   static List<CatalogNode> _nodes(Object? list) =>
       (list as List).map((node) => CatalogNode.fromJson(node as Map<String, dynamic>)).toList();
@@ -141,11 +141,11 @@ class Run {
   const Run({required this.id, required this.status, required this.startedAt, this.finishedAt});
 
   factory Run.fromJson(Map<String, dynamic> json) => Run(
-        id: json['id'] as String,
-        status: _runStatus(json['status']),
-        startedAt: _date(json['started_at']),
-        finishedAt: _optionalDate(json['finished_at']),
-      );
+    id: json['id'] as String,
+    status: _runStatus(json['status']),
+    startedAt: _date(json['started_at']),
+    finishedAt: _optionalDate(json['finished_at']),
+  );
 
   final String id;
   final RunStatus status;
@@ -158,12 +158,12 @@ class RunStep {
   const RunStep({required this.nodeKey, this.service, this.type, required this.success, this.error});
 
   factory RunStep.fromJson(Map<String, dynamic> json) => RunStep(
-        nodeKey: json['node_key'] as String,
-        service: json['service'] as String?,
-        type: json['type'] as String?,
-        success: json['status'] == 'success',
-        error: json['error'] as String?,
-      );
+    nodeKey: json['node_key'] as String,
+    service: json['service'] as String?,
+    type: json['type'] as String?,
+    success: json['status'] == 'success',
+    error: json['error'] as String?,
+  );
 
   final String nodeKey;
   final String? service;
@@ -177,9 +177,9 @@ class RunDetail {
   const RunDetail({required this.run, required this.steps});
 
   factory RunDetail.fromJson(Map<String, dynamic> json) => RunDetail(
-        run: Run.fromJson(json),
-        steps: (json['steps'] as List).map((step) => RunStep.fromJson(step as Map<String, dynamic>)).toList(),
-      );
+    run: Run.fromJson(json),
+    steps: (json['steps'] as List).map((step) => RunStep.fromJson(step as Map<String, dynamic>)).toList(),
+  );
 
   final Run run;
   final List<RunStep> steps;

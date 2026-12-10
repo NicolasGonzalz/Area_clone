@@ -140,8 +140,8 @@ class _AreaAppState extends State<AreaApp> {
         home: _restoring
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
             : _api == null
-                ? const LoginScreen()
-                : const HomeScreen(),
+            ? const LoginScreen()
+            : const HomeScreen(),
       ),
     );
   }

@@ -5,3 +5,7 @@ analyzer:
   exclude:
     - build/**
     - android/**
+
+# Largeur de ligne de `dart format`, la même que le reste du repo.
+formatter:
+  page_width: 120

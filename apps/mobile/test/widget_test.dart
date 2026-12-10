@@ -184,15 +184,21 @@ void main() {
   group('client HTTP', () {
     test('envoie le jeton en Bearer et lit le code d\'erreur du contrat', () async {
       late http.Request sent;
-      final api = HttpAreaApi('http://serveur/', client: MockClient((request) async {
-        sent = request;
-        return http.Response(jsonEncode({'error': 'email_not_verified', 'message': '...'}), 403);
-      }))
-        ..token = 'abc';
+      final api = HttpAreaApi(
+        'http://serveur/',
+        client: MockClient((request) async {
+          sent = request;
+          return http.Response(jsonEncode({'error': 'email_not_verified', 'message': '...'}), 403);
+        }),
+      )..token = 'abc';
 
       await expectLater(
         api.me(),
-        throwsA(isA<ApiException>().having((e) => e.status, 'status', 403).having((e) => e.code, 'code', 'email_not_verified')),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.status, 'status', 403)
+              .having((e) => e.code, 'code', 'email_not_verified'),
+        ),
       );
       expect(sent.url.toString(), 'http://serveur/me');
       expect(sent.headers['Authorization'], 'Bearer abc');
@@ -200,10 +206,13 @@ void main() {
 
     test('envoie les identifiants à /auth/token', () async {
       late http.Request sent;
-      final api = HttpAreaApi('http://serveur', client: MockClient((request) async {
-        sent = request;
-        return http.Response(jsonEncode({'token': 't', 'expires_at': '2027-01-01T00:00:00Z'}), 200);
-      }));
+      final api = HttpAreaApi(
+        'http://serveur',
+        client: MockClient((request) async {
+          sent = request;
+          return http.Response(jsonEncode({'token': 't', 'expires_at': '2027-01-01T00:00:00Z'}), 200);
+        }),
+      );
 
       final session = await api.login('lea@example.com', 'motdepasse-long');
 

@@ -91,21 +91,21 @@ const fieldHeight = 52.0;
 
 /// Style d'un titre de page, comme le h1 du web.
 TextStyle titleStyle(BuildContext context, {double size = 32}) => TextStyle(
-      fontFamily: titleFont,
-      fontSize: size,
-      height: 1.1,
-      fontWeight: FontWeight.w700,
-      color: context.colors.text,
-    );
+  fontFamily: titleFont,
+  fontSize: size,
+  height: 1.1,
+  fontWeight: FontWeight.w700,
+  color: context.colors.text,
+);
 
 /// Thème Material : les widgets standards (champs, boutons, interrupteurs…) prennent le style du web.
 ThemeData areaTheme(Brightness brightness) {
   final c = brightness == Brightness.dark ? AreaColors.dark : AreaColors.light;
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusMd));
   OutlineInputBorder fieldBorder(Color color, [double width = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(radiusMd),
-        borderSide: BorderSide(color: color, width: width),
-      );
+    borderRadius: BorderRadius.circular(radiusMd),
+    borderSide: BorderSide(color: color, width: width),
+  );
   const buttonText = TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700);
 
   return ThemeData(
@@ -179,7 +179,9 @@ ThemeData areaTheme(Brightness brightness) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.text : c.surface),
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.background : c.textMuted),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.background : c.textMuted,
+        ),
         side: WidgetStatePropertyAll(BorderSide(color: c.border)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm))),
         textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
@@ -194,7 +196,9 @@ ThemeData areaTheme(Brightness brightness) {
       thumbIcon: const WidgetStatePropertyAll(null),
     ),
     checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : Colors.transparent),
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? c.primary : Colors.transparent,
+      ),
       checkColor: WidgetStatePropertyAll(c.textInverse),
       side: BorderSide(color: c.borderField, width: 1.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -220,7 +224,10 @@ ThemeData areaTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusLg), side: BorderSide(color: c.border)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radiusLg),
+        side: BorderSide(color: c.border),
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface,

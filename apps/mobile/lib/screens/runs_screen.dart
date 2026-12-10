@@ -33,7 +33,8 @@ class RunsScreen extends StatelessWidget {
             if (runs.isEmpty) Text(t.runsEmpty, style: TextStyle(fontSize: 16, color: context.colors.textMuted)),
             for (final run in runs) ...[
               AreaCard(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RunDetailScreen(runId: run.id))),
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RunDetailScreen(runId: run.id))),
                 child: Row(
                   children: [
                     RunStatusIcon(run.status),
@@ -80,7 +81,10 @@ class RunDetailScreen extends StatelessWidget {
               RunBadge(run: run),
               if (finished != null) ...[
                 const SizedBox(height: 8),
-                Text(t.runDuration(finished.difference(run.startedAt).inSeconds), style: TextStyle(color: colors.textMuted)),
+                Text(
+                  t.runDuration(finished.difference(run.startedAt).inSeconds),
+                  style: TextStyle(color: colors.textMuted),
+                ),
               ],
               const SizedBox(height: 24),
               Semantics(header: true, child: Text(t.runSteps, style: titleStyle(context, size: 22))),

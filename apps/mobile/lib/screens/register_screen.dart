@@ -91,10 +91,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final termsError = _submitted && !_acceptedTerms;
 
     Widget passwordToggle() => IconButton(
-          tooltip: _passwordVisible ? t.hidePassword : t.showPassword,
-          icon: Icon(_passwordVisible ? Icons.visibility_off : Icons.visibility),
-          onPressed: () => setState(() => _passwordVisible = !_passwordVisible),
-        );
+      tooltip: _passwordVisible ? t.hidePassword : t.showPassword,
+      icon: Icon(_passwordVisible ? Icons.visibility_off : Icons.visibility),
+      onPressed: () => setState(() => _passwordVisible = !_passwordVisible),
+    );
 
     return Scaffold(
       appBar: AppBar(),
@@ -173,7 +173,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ? SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: colors.textInverse, semanticsLabel: t.loading),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: colors.textInverse,
+                          semanticsLabel: t.loading,
+                        ),
                       )
                     : Text(t.registerButton),
               ),

@@ -26,9 +26,7 @@ Future<ServerCheckResult> checkServer(String address) async {
   }
   final base = address.trim().replaceAll(RegExp(r'/$'), '');
   try {
-    final response = await http
-        .get(Uri.parse('$base/health'))
-        .timeout(const Duration(seconds: 3));
+    final response = await http.get(Uri.parse('$base/health')).timeout(const Duration(seconds: 3));
     if (response.statusCode == 200) {
       return const ServerCheckResult(ServerStatus.reachable);
     }
