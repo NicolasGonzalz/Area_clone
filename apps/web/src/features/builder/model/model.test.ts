@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../shared/api/client'
-import { catalog } from '../../../mocks/data'
+import { catalog } from '../../../test/fixtures'
 import { emptyDraft, toInput } from './draft'
 import type { Draft } from './draft'
 import { builderReducer } from './reducer'
