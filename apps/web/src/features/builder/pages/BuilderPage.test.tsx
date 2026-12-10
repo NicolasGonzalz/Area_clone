@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import axe from 'axe-core'
 import { renderRoute } from '../../../test/renderRoute'
 import { server } from '../../../test/server'
-import { catalog, workflows } from '../../../mocks/data'
+import { catalog, workflows } from '../../../test/fixtures'
 
 const me = { id: 'u1', email: 'lea@example.com', email_verified: true, created_at: '2026-12-01T00:00:00Z' }
 

@@ -41,7 +41,8 @@ services:
     environment:
       <<: *server-env
       API_PORT: "8080"
-      WEB_URL: http://localhost:8081
+      # Front lancé avec `npm run dev` : `WEB_URL=http://localhost:5173 docker compose up`.
+      WEB_URL: ${WEB_URL:-http://localhost:8081}
       SMTP_URL: smtp://mailpit:1025
       MAIL_FROM: AREA <no-reply@area.local>
     ports:

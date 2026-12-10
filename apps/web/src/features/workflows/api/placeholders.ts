@@ -18,7 +18,7 @@ const placeholderSteps: Record<string, StepsSummary> = {
   '10000000-0000-4000-8000-000000000001': { reactions: 4, hasCondition: true },
   '10000000-0000-4000-8000-000000000002': { reactions: 1, hasCondition: false },
   '10000000-0000-4000-8000-000000000003': { reactions: 1, hasCondition: false },
-  '10000000-0000-4000-8000-000000000004': { reactions: 1, hasCondition: false },
+  '10000000-0000-4000-8000-000000000004': { reactions: 2, hasCondition: false },
 }
 
 const placeholderLastRuns: Record<string, LastRun> = {
