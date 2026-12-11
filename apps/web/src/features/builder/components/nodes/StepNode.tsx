@@ -3,6 +3,7 @@ import type { Node, NodeProps } from '@xyflow/react'
 import { Button } from 'react-aria-components'
 import { useTranslation } from 'react-i18next'
 import { useBuilder } from '../../model/builderContext'
+import { useStepActions } from '../../hooks/useStepActions'
 import ServiceIcon from '../../../../shared/catalog/ServiceIcon'
 import { nodeName, serviceName } from '../../model/labels'
 import type { StepNodeData } from '../../model/layout'
@@ -11,22 +12,13 @@ import styles from './FlowNodes.module.css'
 
 export default function StepNode({ data }: NodeProps<Node<StepNodeData, 'step'>>) {
   const { t, i18n } = useTranslation()
-  const { catalog, selectedKey, select, dispatch, issues, showIssues, announce } = useBuilder()
+  const { catalog, selectedKey, select, issues, showIssues } = useBuilder()
+  const { move, remove } = useStepActions(data.nodeKey)
   const service = serviceName(catalog, data.service, i18n.language)
   const name = nodeName(catalog, data.service, data.type, i18n.language)
   const hasIssue = showIssues && issues.some((issue) => issue.key === data.nodeKey)
   const isSelected = selectedKey === data.nodeKey
-
-  const move = (offset: -1 | 1) => {
-    dispatch({ type: 'move', key: data.nodeKey, offset })
-    announce(t(offset < 0 ? 'builder.announce.movedUp' : 'builder.announce.movedDown', { key: data.nodeKey }))
-  }
-
-  const remove = () => {
-    dispatch({ type: 'remove', key: data.nodeKey })
-    if (isSelected) select(null)
-    announce(t('builder.announce.removed', { key: data.nodeKey }))
-  }
+  const branch = data.location === 'then' || data.location === 'else' ? ` · ${t(`builder.locations.${data.location}`)}` : ''
 
   return (
     <div className={`${styles.step} ${isSelected ? styles.selected : ''} ${hasIssue ? styles.invalid : ''} ${data.isTrigger ? styles.trigger : ''}`}>
@@ -35,7 +27,7 @@ export default function StepNode({ data }: NodeProps<Node<StepNodeData, 'step'>>
         <ServiceIcon serviceId={data.service} name={service} />
         <span className={styles.text}>
           <span className={styles.kind}>
-            {data.isTrigger ? t('builder.node.trigger') : `${t('builder.node.reaction')} · ${data.nodeKey}`}
+            {data.isTrigger ? t('builder.node.trigger') : `${t('builder.node.reaction')} · ${data.nodeKey}${branch}`}
           </span>
           <span className={styles.name}>{name}</span>
           <span className={styles.service}>{service}</span>
