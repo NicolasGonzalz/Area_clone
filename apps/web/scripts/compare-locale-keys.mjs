@@ -1,5 +1,3 @@
-// Compare les clés de deux fichiers de traduction JSON (ex. fr.json et en.json).
-// Usage : node scripts/compare-locale-keys.mjs fr.json en.json
 import { readFileSync } from 'node:fs'
 
 const [fileA, fileB] = process.argv.slice(2)
