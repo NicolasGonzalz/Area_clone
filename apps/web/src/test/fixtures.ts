@@ -1,4 +1,3 @@
-// Catalogue et workflows de test : données fixes pour les tests Vitest, indépendantes de la fausse API de dev.
 import type { components } from '../shared/api/schema'
 
 type Catalog = components['schemas']['Catalog']
