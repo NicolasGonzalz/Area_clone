@@ -1,6 +1,5 @@
 {
   "common": {
-    "appName": "AREA",
     "language": "Language",
     "or": "or",
     "backToLogin": "Back to sign in",
@@ -103,11 +102,7 @@
     "terms": "Terms of use"
   },
   "workflows": {
-    "pageTitle": "My workflows - AREA",
-    "title": "My workflows",
-    "empty": "You don't have any workflow yet.",
-    "enabled": "Enabled",
-    "disabled": "Disabled"
+    "empty": "You don't have any workflow yet."
   },
   "nav": {
     "label": "Main navigation",
@@ -116,7 +111,8 @@
     "settings": "Settings",
     "home": "AREA, back to My AREA",
     "openMenu": "Menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "skipToContent": "Skip to content"
   },
   "dashboard": {
     "pageTitle": "My AREA - AREA",
@@ -254,6 +250,7 @@
       "noParams": "This step has no parameters.",
       "values": "Available values",
       "insertValue": "Insert {{path}} into “{{field}}”",
+      "insertValueNoField": "Insert {{path}}",
       "valuesHelp": "Click a value to insert it into “{{field}}”. An undeclared key is refused on save.",
       "valuesPickField": "Click in a field first to insert a value into it.",
       "triggerLocked": "The trigger cannot be changed on an existing AREA: create a new AREA to use another one.",
@@ -261,7 +258,11 @@
       "conditionRef": "Compared value",
       "conditionOperator": "Comparison",
       "conditionValue": "Expected value",
-      "choose": "Choose…"
+      "choose": "Choose…",
+      "actions": "Step actions",
+      "moveBefore": "Move earlier",
+      "moveAfter": "Move later",
+      "remove": "Remove step"
     },
     "issues": {
       "title_one": "{{count}} issue to fix before saving:",
