@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -533,8 +533,12 @@ paths:
       operationId: enableWorkflow
       summary: Activer un workflow
       description: |
-        Crée la surveillance du déclencheur (curseur de polling ou webhook chez le service).
-        Si elle ne peut pas être créée, le workflow reste désactivé.
+        Crée la surveillance du déclencheur (curseur de polling ou webhook chez le service). Le premier poll
+        sert de point de départ : activer ne rejoue pas l'historique du service. Un workflow déjà activé
+        est renvoyé tel quel. Si la surveillance ne peut pas être créée, le workflow reste désactivé. Refusé (422) :
+        - `workflow_invalid` : le workflow ne correspond plus au catalogue (détail dans `details`) ;
+        - `service_not_connected` : un service OAuth2 utilisé n'est pas connecté (un élément de `details` par service) ;
+        - `trigger_not_supported` : déclencheur en webhook, pas encore activable.
       parameters:
         - $ref: "#/components/parameters/WorkflowId"
       responses:
@@ -558,6 +562,10 @@ paths:
       tags: [workflows]
       operationId: disableWorkflow
       summary: Désactiver un workflow
+      description: |
+        Supprime la surveillance du déclencheur : une réactivation repart d'un nouveau point de départ.
+        Les exécutions pas encore commencées sont annulées, celle en cours se termine. Un workflow déjà
+        désactivé est renvoyé tel quel.
       parameters:
         - $ref: "#/components/parameters/WorkflowId"
       responses:
