@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import axe from 'axe-core'
@@ -100,6 +100,38 @@ describe('BuilderPage', () => {
     expect(screen.getByText('node_2 déplacé après.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Supprimer node_5' }))
     expect(screen.queryByRole('button', { name: /Réaction · node_5(?!\d)/ })).not.toBeInTheDocument()
+  })
+
+  it('garde le focus dans le panneau après chaque choix, sans revenir en haut de la page', async () => {
+    const user = userEvent.setup()
+    renderRoute('/workflows/new')
+
+    await user.click(await screen.findByRole('button', { name: /^GitHub\s*\d+ déclencheur/ }))
+    expect(screen.getByRole('heading', { name: 'GitHub' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: /^Issue ouverte\s*Une issue/ }))
+    expect(screen.getByRole('heading', { name: 'GitHub - Issue ouverte' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter une étape (la chaîne principale)' }))
+    expect(screen.getByRole('heading', { name: /Ajouter dans la chaîne principale/ })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: /^Discord\s*\d+ réaction/ }))
+    await user.click(screen.getByRole('button', { name: /^Envoyer un message\s*Publie/ }))
+    expect(screen.getByRole('heading', { name: 'Discord - Envoyer un message' })).toHaveFocus()
+    expect(screen.getByText('Étape sélectionnée · node_1')).toBeInTheDocument()
+  })
+
+  it('nomme la branche de chaque réaction et propose les actions en taille normale dans le panneau', async () => {
+    const existing = workflows[0]
+    server.use(http.get(`*/api/workflows/${existing.id}`, () => HttpResponse.json(existing)))
+    const user = userEvent.setup()
+    renderRoute(`/workflows/${existing.id}/edit`)
+
+    expect(await screen.findByRole('button', { name: /Réaction · node_2 · OUI/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Réaction · node_6 · NON/ }))
+    const actions = screen.getByRole('group', { name: "Actions sur l'étape" })
+    expect(within(actions).getByRole('button', { name: 'Déplacer avant' })).toBeDisabled()
+    await user.click(within(actions).getByRole('button', { name: "Supprimer l'étape" }))
+    expect(screen.getByText('node_6 supprimé.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Réaction · node_6(?!\d)/ })).not.toBeInTheDocument()
   })
 
   it("supprime l'AREA après confirmation et revient à Mes AREA", async () => {
