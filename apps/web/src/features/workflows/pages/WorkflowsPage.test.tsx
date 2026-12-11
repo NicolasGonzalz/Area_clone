@@ -36,6 +36,15 @@ describe('WorkflowsPage', () => {
     expect(document.title).toBe('Mes AREA - AREA')
   })
 
+  it('propose un lien pour aller directement au contenu', async () => {
+    server.use(http.get(workflowsUrl, () => HttpResponse.json([])))
+    renderRoute('/workflows')
+
+    const skip = await screen.findByRole('link', { name: 'Aller au contenu' })
+    expect(skip).toHaveAttribute('href', '#main-content')
+    expect(document.getElementById('main-content')?.tagName).toBe('MAIN')
+  })
+
   it("active une AREA avec l'interrupteur", async () => {
     let enabledId = ''
     server.use(
