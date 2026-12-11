@@ -5,7 +5,19 @@ import { createAccount, newContext, signIn, web } from './setup.mjs'
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const sampleWorkflow = '/workflows/10000000-0000-4000-8000-000000000001/edit'
+const channel = '1180000000000000002'
+const send = (key, content) => ({ key, service: 'discord', type: 'send_message', config: { channel_id: channel, content } })
+const sampleInput = {
+  name: 'Pluie demain : prévenir le serveur',
+  trigger: { service: 'weather', type: 'rain_tomorrow', config: { city: 'Paris' } },
+  steps: [],
+  condition: {
+    key: 'node_1', ref: 'trigger.probability', operator: 'greater_than', value: '70',
+    then: [send('node_2', 'Pluie à {{ trigger.city }}'), send('node_3', '{{ trigger.probability }} %'), send('node_4', 'Parapluie'), send('node_5', 'Bottes')],
+    else: [send('node_6', 'Pas de pluie')],
+  },
+}
+let sampleWorkflow = ''
 const button = (page, name) => page.getByRole('button', { name }).first()
 
 const publicScreens = [
@@ -45,9 +57,9 @@ const privateScreens = [
     await button(page, /^(Enregistrer|Save)$/).click()
   } },
   { id: 'builder, déclencheur', path: sampleWorkflow },
-  { id: 'builder, réaction', path: sampleWorkflow, act: async (page) => button(page, /node_2/).click() },
-  { id: 'builder, condition', path: sampleWorkflow, act: async (page) => button(page, /Condition · node_1/).click() },
-  { id: 'builder, suppression', path: sampleWorkflow, act: async (page) => {
+  { id: 'builder, réaction', path: () => sampleWorkflow, act: async (page) => button(page, /node_2/).click() },
+  { id: 'builder, condition', path: () => sampleWorkflow, act: async (page) => button(page, /Condition · node_1/).click() },
+  { id: 'builder, suppression', path: () => sampleWorkflow, act: async (page) => {
     await button(page, /Supprimer l'AREA|Delete AREA/).click()
     await page.getByRole('alertdialog').waitFor()
   } },
@@ -62,7 +74,7 @@ const variants = [
 ]
 
 async function audit(page, screen, account) {
-  await page.goto(`${web}${screen.path}`)
+  await page.goto(`${web}${typeof screen.path === 'function' ? screen.path() : screen.path}`)
   await page.waitForLoadState('networkidle')
   if (screen.act) await screen.act(page, account)
   await page.waitForTimeout(300)
@@ -91,6 +103,10 @@ for (const variant of variants) {
   const page = await context.newPage()
   for (const screen of publicScreens) rows.push([screen.id, variant.id, await audit(page, screen, account)])
   await signIn(page, account)
+  if (!sampleWorkflow) {
+    const response = await page.request.post(`${web}/api/workflows`, { data: sampleInput, headers: { Origin: web } })
+    sampleWorkflow = `/workflows/${(await response.json()).id}/edit`
+  }
   for (const screen of privateScreens) {
     if (screen.mobileOnly && variant.width > 1000) continue
     rows.push([screen.id, variant.id, await audit(page, screen, account)])
