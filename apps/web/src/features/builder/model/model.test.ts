@@ -87,6 +87,17 @@ describe('builder model', () => {
     })
   })
 
+  it("refuse « est supérieur à » sur un texte ou avec une valeur qui n'est pas un nombre", () => {
+    const withCondition = (ref: string, value: string) =>
+      apply([{ type: 'addCondition' }, { type: 'updateCondition', patch: { ref, operator: 'greater_than', value } }], githubToDiscord)
+    const codes = (ref: string, value: string) =>
+      validateDraft(withCondition(ref, value), catalog).map((issue) => issue.code).filter((code) => code.startsWith('condition'))
+
+    expect(codes('trigger.title', '5')).toEqual(['conditionNumberRef'])
+    expect(codes('trigger.number', 'beaucoup')).toEqual(['conditionNumberValue'])
+    expect(codes('trigger.number', '5')).toEqual([])
+  })
+
   it('lit les références sans évaluer le texte', () => {
     expect(referencesIn('{{ trigger.title }} et {{constructor.prototype}}')).toEqual(['trigger.title', 'constructor.prototype'])
     expect(referencesIn(42)).toEqual([])
@@ -96,10 +107,14 @@ describe('builder model', () => {
     const error = new ApiError(422, {
       error: 'workflow_invalid',
       message: 'dev',
-      details: [{ path: 'steps[0].config.channel', message: 'required' }],
+      details: [
+        { path: 'steps[0].config.channel', message: 'required' },
+        { path: 'steps', message: 'Il faut au moins une réaction' },
+      ],
     })
     expect(serverIssues(error, githubToDiscord)).toEqual([
-      { code: 'server', key: 'node_1', field: 'channel', detail: 'steps[0].config.channel' },
+      { code: 'serverField', key: 'node_1', field: 'channel', detail: 'steps[0].config.channel' },
+      { code: 'server', detail: 'steps' },
     ])
   })
 })

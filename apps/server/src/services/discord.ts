@@ -121,6 +121,7 @@ export function createDiscordService(dependencies: DiscordDependencies = {}): Se
   const newMessage: PollingAction<typeof newMessageParams> = {
     mode: "polling",
     type: "new_message",
+    pollIntervalMs: 15_000, // une requête par salon toutes les 15 s, loin des limites de Discord
     name: text("Nouveau message dans un salon", "New message in a channel"),
     description: text(
       "Se déclenche pour chaque message texte posté par une personne dans le salon. Les messages des bots, les messages système et ceux sans texte (pièce jointe seule) sont ignorés.",

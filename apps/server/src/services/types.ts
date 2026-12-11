@@ -49,6 +49,8 @@ type NodeDefinition<Params extends z.ZodType> = {
 /** Déclencheur interrogé régulièrement par le worker. */
 export type PollingAction<Params extends z.ZodType = z.ZodType> = NodeDefinition<Params> & {
   mode: "polling";
+  /** Intervalle entre deux polls d'un même nœud, en ms. Par défaut, celui du worker (voir src/worker/polling.ts). */
+  pollIntervalMs?: number;
   /** `cursor` vaut null au premier appel : le worker garde le curseur renvoyé et ignore les occurrences (baseline). */
   poll(config: z.infer<Params>, cursor: unknown, context: CallContext): Promise<{ cursor: unknown; occurrences: Occurrence[] }>;
 };

@@ -5,6 +5,7 @@ import type { Draft, Reaction } from './draft'
 
 export type ReferenceOption = {
   path: string
+  type: 'string' | 'number' | 'boolean'
   description: { fr: string; en: string }
 }
 
@@ -18,6 +19,7 @@ export function referencesIn(value: unknown) {
 function outputsOf(catalog: Catalog | undefined, prefix: string, node: { service: string; type: string }) {
   return (findNode(catalog, node.service, node.type)?.outputs ?? []).map((output) => ({
     path: `${prefix}.${output.key}`,
+    type: output.type,
     description: output.description,
   }))
 }

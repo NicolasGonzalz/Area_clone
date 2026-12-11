@@ -1,25 +1,18 @@
 // FAUSSE API DE DÉVELOPPEMENT (VITE_MOCK_API=true) - À SUPPRIMER quand le back implémente ces routes.
 // Ne répond qu'aux routes du contrat que le serveur n'a pas encore. Les autres partent vers le vrai back :
-// /health, /about.json, /auth/register, /auth/verify-email, /auth/login, /auth/logout et GET /me.
+// /health, /about.json, /auth/*, GET /me, et GET, POST, PUT, DELETE /workflows.
+// Activer / désactiver est simulé en mémoire sur les vraies AREA, en attendant /workflows/{id}/enable et /disable.
 // Retirer chaque handler dès que la route correspondante existe côté serveur.
 import { bypass, http, HttpResponse } from 'msw'
 import type { components } from '../shared/api/schema'
-import { connections, runs, workflows } from './data'
+import { connections } from './data'
 
-type WorkflowInput = components['schemas']['WorkflowInput']
+type WorkflowSummary = components['schemas']['WorkflowSummary']
 
 const api = (path: string) => `*/api${path}`
+const enabledIds = new Set<string>()
 
 const error = (status: number, code: string) => HttpResponse.json({ error: code, message: `mock: ${code}` }, { status })
-
-function summary(workflow: (typeof workflows)[number]) {
-  const { id, name, enabled, created_at, trigger } = workflow
-  return { id, name, enabled, created_at, trigger: { service: trigger.service, type: trigger.type } }
-}
-
-function findWorkflow(id: unknown) {
-  return workflows.find((workflow) => workflow.id === id)
-}
 
 export const handlers = [
   // DELETE /me n'est pas encore dans le contrat : on ferme au moins la vraie session.
@@ -42,36 +35,18 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get(api('/workflows'), () => HttpResponse.json(workflows.map(summary))),
-  http.post(api('/workflows'), async ({ request }) => {
-    const input = (await request.json()) as WorkflowInput
-    const workflow = { ...input, id: crypto.randomUUID(), enabled: false, created_at: new Date().toISOString() }
-    workflows.push(workflow)
-    return HttpResponse.json(workflow, { status: 201 })
+  http.get(api('/workflows'), async ({ request }) => {
+    const response = await fetch(bypass(request))
+    if (!response.ok) return response
+    const list = (await response.json()) as WorkflowSummary[]
+    return HttpResponse.json(list.map((workflow) => ({ ...workflow, enabled: enabledIds.has(workflow.id) })))
   }),
-  http.get(api('/workflows/:id'), ({ params }) => {
-    const workflow = findWorkflow(params.id)
-    return workflow ? HttpResponse.json(workflow) : error(404, 'not_found')
+  http.post(api('/workflows/:id/:toggle'), async ({ params, request }) => {
+    const response = await fetch(bypass(new URL(`/api/workflows/${params.id}`, request.url)))
+    if (!response.ok) return response
+    const { id, name, created_at, trigger } = (await response.json()) as WorkflowSummary
+    if (params.toggle === 'enable') enabledIds.add(id)
+    else enabledIds.delete(id)
+    return HttpResponse.json({ id, name, created_at, enabled: enabledIds.has(id), trigger: { service: trigger.service, type: trigger.type } })
   }),
-  http.put(api('/workflows/:id'), async ({ params, request }) => {
-    const workflow = findWorkflow(params.id)
-    if (!workflow) return error(404, 'not_found')
-    Object.assign(workflow, (await request.json()) as WorkflowInput)
-    return HttpResponse.json(workflow)
-  }),
-  http.delete(api('/workflows/:id'), ({ params }) => {
-    const index = workflows.findIndex((workflow) => workflow.id === params.id)
-    if (index === -1) return error(404, 'not_found')
-    workflows.splice(index, 1)
-    return new HttpResponse(null, { status: 204 })
-  }),
-  http.post(api('/workflows/:id/:toggle'), ({ params }) => {
-    const workflow = findWorkflow(params.id)
-    if (!workflow) return error(404, 'not_found')
-    workflow.enabled = params.toggle === 'enable'
-    return HttpResponse.json(summary(workflow))
-  }),
-  http.get(api('/workflows/:id/runs'), ({ params }) =>
-    HttpResponse.json(runs.filter((run) => run.workflow_id === params.id)),
-  ),
 ]
