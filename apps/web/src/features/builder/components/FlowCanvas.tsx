@@ -35,6 +35,8 @@ export default function FlowCanvas() {
         }}
         nodesDraggable={false}
         nodesConnectable={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
         elementsSelectable={false}
         fitView
         fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
