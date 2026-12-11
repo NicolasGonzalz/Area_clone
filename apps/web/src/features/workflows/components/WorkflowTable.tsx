@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import Switch from '../../../shared/ui/Switch'
 import { findNode, findService, localized, useCatalog } from '../../../shared/catalog/useCatalog'
 import { paths } from '../../../app/paths'
-import { placeholderLastRunFor, placeholderStepsFor } from '../api/placeholders'
 import { useToggleWorkflow } from '../api/useToggleWorkflow'
 import type { WorkflowSummary } from '../api/useWorkflows'
 import styles from './WorkflowTable.module.css'
@@ -16,7 +15,6 @@ export default function WorkflowTable({ workflows }: Props) {
   const { t, i18n } = useTranslation()
   const catalogQuery = useCatalog()
   const toggleMutation = useToggleWorkflow()
-  const time = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' })
 
   const triggerLabel = (workflow: WorkflowSummary) => {
     const service = findService(catalogQuery.data, workflow.trigger.service)
@@ -26,20 +24,8 @@ export default function WorkflowTable({ workflows }: Props) {
     return `${serviceName} · ${nodeName}`
   }
 
-  const stepsLabel = (workflow: WorkflowSummary) => {
-    const steps = placeholderStepsFor(workflow.id)
-    if (!steps) return '-'
-    const reactions = t('dashboard.reactions', { count: steps.reactions })
-    return steps.hasCondition ? t('dashboard.conditionAnd', { reactions }) : reactions
-  }
-
-  const lastRunBadge = (workflow: WorkflowSummary) => {
-    if (!workflow.enabled) return <span className={`${styles.badge} ${styles.paused}`}>{t('dashboard.paused')}</span>
-    const run = placeholderLastRunFor(workflow.id)
-    if (!run) return '-'
-    const label = t(`dashboard.runStatus.${run.status}`, { time: time.format(new Date(run.startedAt)) })
-    return <span className={`${styles.badge} ${styles[run.status]}`}>{label}</span>
-  }
+  const lastRunBadge = (workflow: WorkflowSummary) =>
+    workflow.enabled ? '-' : <span className={`${styles.badge} ${styles.paused}`}>{t('dashboard.paused')}</span>
 
   return (
     <div className={styles.wrapper}>
@@ -60,7 +46,7 @@ export default function WorkflowTable({ workflows }: Props) {
             <tr key={workflow.id}>
               <th scope="row" className={styles.name}>{workflow.name}</th>
               <td data-label={t('dashboard.columns.trigger')}>{triggerLabel(workflow)}</td>
-              <td data-label={t('dashboard.columns.steps')}>{stepsLabel(workflow)}</td>
+              <td data-label={t('dashboard.columns.steps')}>-</td>
               <td data-label={t('dashboard.columns.lastRun')}>{lastRunBadge(workflow)}</td>
               <td data-label={t('dashboard.columns.active')}>
                 <Switch

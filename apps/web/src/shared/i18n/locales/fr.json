@@ -82,7 +82,10 @@
       "payload_too_large": "Les données envoyées sont trop volumineuses.",
       "internal_error": "Le serveur a rencontré une erreur. Réessaie dans un moment.",
       "unsupported_media_type": "Le format des données envoyées n'est pas accepté.",
-      "invalid_origin": "La demande a été refusée pour des raisons de sécurité. Recharge la page et réessaie."
+      "invalid_origin": "La demande a été refusée pour des raisons de sécurité. Recharge la page et réessaie.",
+      "workflow_invalid": "L'AREA contient des erreurs. Corrige les points signalés et réessaie.",
+      "workflow_enabled": "Cette AREA est active : désactive-la dans Mes AREA avant de la modifier ou de la supprimer.",
+      "trigger_changed": "Le déclencheur d'une AREA existante ne peut pas changer : crée une nouvelle AREA."
     }
   },
   "notFound": {
@@ -133,15 +136,7 @@
       "active": "Active",
       "actions": "Actions"
     },
-    "reactions_one": "{{count}} réaction",
-    "reactions_other": "{{count}} réactions",
-    "conditionAnd": "Condition + {{reactions}}",
     "paused": "En pause",
-    "runStatus": {
-      "success": "Réussie · {{time}}",
-      "failed": "Échouée · {{time}}",
-      "running": "En cours · {{time}}"
-    },
     "toggle": "Activer « {{name}} »",
     "edit": "Modifier",
     "editNamed": "Modifier « {{name}} »"
@@ -274,7 +269,10 @@
       "unknownReference": "{{key}} : la valeur {{detail}} n’existe pas à cet endroit du workflow.",
       "conditionRef": "{{key}} : choisis la valeur comparée.",
       "conditionValue": "{{key}} : indique la valeur attendue.",
-      "server": "Le serveur a refusé : {{detail}}"
+      "conditionNumberRef": "{{key}} : « est supérieur à » compare des nombres, et {{detail}} n'en est pas un.",
+      "conditionNumberValue": "{{key}} : « est supérieur à » attend un nombre comme valeur.",
+      "server": "Le serveur a refusé : {{detail}}",
+      "serverField": "{{key}} : le serveur refuse la valeur de « {{field}} »."
     },
     "announce": {
       "added": "{{label}} ajouté dans {{location}}.",

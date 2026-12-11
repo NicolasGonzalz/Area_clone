@@ -5,8 +5,9 @@ quel outil, sur quels écrans, ce qui a été corrigé et ce qui reste.
 
 ## Client web
 
-Audit du 11/12/2026, sur le front branché au vrai serveur pour la connexion, l'inscription, `/me` et le catalogue,
-et sur la fausse API de développement pour les routes que le serveur n'a pas encore (workflows, connexions).
+Audit du 11/12/2026, sur le front branché au vrai serveur pour la connexion, l'inscription, `/me`, le catalogue et
+les workflows (liste, création, modification, suppression), et sur la fausse API de développement pour les
+routes que le serveur n'a pas encore (activation, services connectés).
 
 ### Méthode
 
@@ -33,7 +34,7 @@ npm run a11y:keyboard   # parcours clavier
 Les scripts sont dans [apps/web/scripts/a11y/](../apps/web/scripts/a11y/). Ils créent un vrai compte et le
 confirment avec le mail reçu dans Mailpit.
 
-### Résultats axe : 118 contrôles, 103 sans aucun problème
+### Résultats axe : 118 contrôles, 108 sans aucun problème
 
 `0` : aucune violation axe, un seul `h1`, un `<main>`, titre et langue corrects, pas de défilement horizontal.
 Le menu ouvert n'existe que sur téléphone.
@@ -59,13 +60,13 @@ Le menu ouvert n'existe que sur téléphone.
 | builder, choix du déclencheur | 0 | 0 | 0 | 0 | 0 |
 | builder, actions d’un service | 0 | 0 | 0 | 0 | 0 |
 | builder, points à corriger | 0 | 0 | 0 | 0 | 0 |
-| builder, déclencheur | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
+| builder, déclencheur | 0 | 0 | 0 | 0 | 0 |
 | builder, réaction | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
 | builder, condition | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
 | builder, suppression | 0 | 0 | 0 | 0 | 0 |
 | Mes AREA, menu ouvert | - | - | 0 | 0 | 0 |
 
-Les 15 contrôles restants sont tous la même règle, `target-size` (critère 2.5.8, cibles d'au moins 24 × 24 px),
+Les 10 contrôles restants sont tous la même règle, `target-size` (critère 2.5.8, cibles d'au moins 24 × 24 px),
 sur les petits boutons ◀ ▶ ✕ des étapes du canvas. Voir « Non corrigé ».
 
 ### Clavier

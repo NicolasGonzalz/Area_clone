@@ -12,7 +12,10 @@ export type IssueCode =
   | 'unknownReference'
   | 'conditionRef'
   | 'conditionValue'
+  | 'conditionNumberRef'
+  | 'conditionNumberValue'
   | 'server'
+  | 'serverField'
 
 export type Issue = {
   code: IssueCode
@@ -53,10 +56,16 @@ export function validateDraft(draft: Draft, catalog: Catalog | undefined): Issue
 
   const condition = draft.condition
   if (condition) {
-    const known = availableReferences(draft, catalog, condition.key).map((reference) => reference.path)
-    if (!known.includes(condition.ref)) issues.push({ code: 'conditionRef', key: condition.key, field: 'ref' })
+    const compared = availableReferences(draft, catalog, condition.key).find((reference) => reference.path === condition.ref)
+    if (!compared) issues.push({ code: 'conditionRef', key: condition.key, field: 'ref' })
     if (condition.operator !== 'exists' && isEmpty(condition.value)) {
       issues.push({ code: 'conditionValue', key: condition.key, field: 'value' })
+    }
+    if (condition.operator === 'greater_than') {
+      if (compared && compared.type !== 'number') issues.push({ code: 'conditionNumberRef', key: condition.key, field: 'ref', detail: compared.path })
+      if (!isEmpty(condition.value) && !Number.isFinite(Number(condition.value))) {
+        issues.push({ code: 'conditionNumberValue', key: condition.key, field: 'value' })
+      }
     }
   }
   return issues

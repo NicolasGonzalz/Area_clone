@@ -1,7 +1,10 @@
 import type { TFunction } from 'i18next'
 import { ApiError, NetworkError } from './client'
 
-const translatedCodes = ['invalid_request', 'payload_too_large', 'unsupported_media_type', 'invalid_origin', 'internal_error']
+const translatedCodes = [
+  'invalid_request', 'payload_too_large', 'unsupported_media_type', 'invalid_origin', 'internal_error',
+  'workflow_invalid', 'workflow_enabled', 'trigger_changed',
+]
 
 export function apiErrorMessage(error: Error, t: TFunction) {
   if (error instanceof NetworkError) return t('errors.network')

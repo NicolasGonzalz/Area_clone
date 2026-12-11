@@ -69,17 +69,6 @@
   white-space: nowrap;
 }
 
-.success {
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.failed {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
-.running,
 .paused {
   background: var(--color-bg);
   color: var(--color-muted);
