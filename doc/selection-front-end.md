@@ -21,49 +21,73 @@ Ce que le sujet exige du client web :
 | React + Vite | React 19.3, Vite 8.4 | react-i18next |
 | Vue 3 + Vite | Vue 3.5, Vite 8.4 | vue-i18n |
 | Svelte 5 + Vite | Svelte 5.59, Vite 8.4 | svelte-i18n |
+| HTMX + rendu serveur | htmx 2.0, Fastify 5.12, Nunjucks 3.2 | textes lus par le serveur |
+
+React, Vue et Svelte sont de la même famille : la page est construite dans le navigateur par un framework
+JavaScript. Après la 1re soutenance, qui les jugeait trop proches, on a ajouté une approche d'une autre
+famille : **HTMX**. Le serveur rend le HTML (Fastify et des gabarits Nunjucks), et le navigateur ne reçoit
+qu'un petit script qui envoie les formulaires et remplace des morceaux de page par le HTML renvoyé.
 
 Angular est écarté sans être codé : c'est un framework complet (DI, RxJS, CLI propre), dont nous n'utiliserions
-qu'une petite partie pour une seule application de builder, avec la courbe d'apprentissage la plus raide des quatre.
+qu'une petite partie pour une seule application de builder, avec la courbe d'apprentissage la plus raide.
 
 ### Preuve pratique
 
-PoC dans [poc/frontend/](../poc/frontend/). Le même écran dans les trois frameworks : une liste de workflows dont
+PoC dans [poc/frontend/](../poc/frontend/). Le même écran chez les quatre candidats : une liste de workflows dont
 un nom piégé `<img src=x onerror=…>`, un formulaire avec message d'erreur accessible et un sélecteur de langue
-fr/en. Les mêmes tests Playwright + axe tournent sur les trois. Relance : `./bench/e2e.sh` puis
+fr/en. Les mêmes tests Playwright + axe tournent sur les quatre. Relance : `./bench/e2e.sh` puis
 `./bench/measure.sh`, seul Docker est nécessaire.
 
-| Critère | React | Vue | Svelte |
-|---|---|---|---|
-| **Sécurité : XSS par interpolation normale** | bloqué | bloqué | bloqué |
-| **Sécurité : contrôle négatif** (l'échappatoire HTML brut exécute bien le script, le test sait le voir) | détecté | détecté | détecté |
-| **Sécurité : lint qui interdit l'échappatoire**, exécuté | `react/no-danger` | `vue/no-v-html` | `svelte/no-at-html-tags` |
-| **Sécurité : npm audit HIGH / CRITICAL** | 0 / 0 | 0 / 0 | 0 / 0 |
-| Paquets installés (total / prod) | 228 / 6 | 129 / 29 | 166 / 52 |
-| Accessibilité : violations axe WCAG AA (fr, en, message d'erreur) | 0 | 0 | 0 |
-| Accessibilité : parcours au clavier seul | réussi | réussi | réussi |
-| JavaScript servi (gzip) | 86 Ko | 47 Ko | 35 Ko |
-| Lignes de code | 94 | 81 | 83 |
+| Critère | React | Vue | Svelte | HTMX |
+|---|---|---|---|---|
+| **Sécurité : XSS par interpolation normale** | bloqué | bloqué | bloqué | bloqué |
+| **Sécurité : contrôle négatif** (l'échappatoire HTML brut exécute bien le script, le test sait le voir) | détecté | détecté | détecté | détecté |
+| **Sécurité : lint qui interdit l'échappatoire**, exécuté | `react/no-danger` | `vue/no-v-html` | `svelte/no-at-html-tags` | aucun (gabarits hors ESLint) |
+| **Sécurité : npm audit HIGH / CRITICAL** | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Paquets installés (total / prod) | 228 / 6 | 129 / 29 | 166 / 52 | 56 / 56 (côté serveur) |
+| Accessibilité : violations axe WCAG AA (fr, en, message d'erreur) | 0 | 0 | 0 | 0 |
+| Accessibilité : parcours au clavier seul | réussi | réussi | réussi | réussi |
+| JavaScript servi (gzip) | 86 Ko | 47 Ko | 35 Ko | 17 Ko |
+| Lignes de code | 94 | 81 | 83 | 96 (serveur compris) |
 
-Mesuré le 29/11/2026. Le détail et les fiches de preuve sécurité sont dans le
+Mesuré le 29/11/2026, HTMX ajouté et les quatre remesurés le 10/12/2026 (mêmes chiffres pour les trois premiers). Le détail et les fiches de preuve sécurité sont dans le
 [README du PoC](../poc/frontend/README.md).
 
-Lecture : sur la sécurité XSS et l'accessibilité de base, **les trois sont à égalité**. Seul le poids du JavaScript
-les sépare, et il compte peu pour un builder utilisé sur ordinateur. Le PoC ne départage donc pas, et le choix se
-joue sur le critère suivant.
+Lecture : sur la sécurité XSS et l'accessibilité de base, **les quatre sont à égalité**. Le poids du JavaScript les
+sépare, et HTMX est le plus léger, mais il compte peu pour un builder utilisé sur ordinateur. HTMX a deux limites
+que l'écran du PoC montre déjà : aucun lint ne bloque son échappatoire `| safe`, et chaque action passe par le
+serveur. Le PoC ne départage donc pas sur les chiffres, et le choix se joue sur le critère suivant.
 
 ### Choix
 
-**React 19 + Vite**, avec React Aria pour les composants accessibles, react-i18next et des types générés depuis
-`openapi.yaml` (openapi-typescript).
+**React 19 + Vite + React Aria + react-i18next + TanStack Query + React Router.**
 
-Le critère décisif est le builder. Il demande des composants interactifs complexes (listes réordonnables, menus,
-choix de branche) qui doivent rester conformes WCAG AA. React Aria (Adobe) fournit ces composants déjà testés
-avec les lecteurs d'écran. Nous ne connaissons pas d'équivalent aussi complet pour Vue ou Svelte. **Cet argument
-n'est pas encore mesuré** : le PoC du builder accessible (maquettes passées à axe et au clavier seul, question d'Evans dans
-[questions-architecture.md](questions-architecture.md)) doit le confirmer.
+| Rôle | Outil |
+|---|---|
+| Interface | React 19, TypeScript |
+| Build et serveur de dev | Vite |
+| Composants accessibles | React Aria Components |
+| Deux langues | react-i18next |
+| Appels API, cache, nouvelles tentatives | TanStack Query |
+| Navigation | React Router |
+| Types des appels | générés depuis `openapi.yaml` (openapi-typescript) |
+| Canvas du builder | React Flow (`@xyflow/react`) |
 
-Ce qu'on accepte en échange : le bundle le plus lourd des trois (86 Ko gzip contre 35 Ko pour Svelte). Le XSS n'est
-pas un critère de choix entre les trois, mais il nous oblige à activer `react/no-danger` en CI.
+Le critère décisif est le builder. Il demande des composants interactifs complexes (canvas de nœuds, menus,
+choix de branche, insertion des valeurs `{{ … }}` pendant la saisie) qui doivent rester conformes WCAG AA.
+React Aria (Adobe) fournit ces composants déjà testés avec les lecteurs d'écran. Nous ne connaissons pas
+d'équivalent aussi complet pour Vue ou Svelte. Le builder est maintenant codé avec React Aria et React Flow :
+il se pilote entièrement au clavier, ce que vérifient ses tests Vitest et l'audit WCAG
+([accessibility.md](accessibility.md)). Sa forme est expliquée dans [builder-web.md](builder-web.md).
+
+**Pourquoi pas HTMX.** Le back AREA ne sert que du JSON, décrit par `openapi.yaml` et partagé avec le client
+mobile. Avec HTMX, il faudrait un serveur de plus qui rende les pages, ou faire rendre du HTML au back. Et le
+builder (canvas, panneau de l'étape sélectionnée, insertion des valeurs `{{ … }}`) demande beaucoup d'interactions sans
+aller-retour serveur, donc du JavaScript de toute façon. HTMX garderait son avantage de poids sur les écrans
+simples, pas sur celui qui compte le plus.
+
+Ce qu'on accepte en échange : le bundle le plus lourd des quatre (86 Ko gzip, contre 35 Ko pour Svelte et 17 Ko pour HTMX). Le XSS n'est
+pas un critère de choix entre les quatre, mais il nous oblige à activer `react/no-danger` en CI.
 
 ### Ce qui changerait le choix
 
@@ -71,6 +95,7 @@ pas un critère de choix entre les trois, mais il nous oblige à activer `react/
 |---|---|
 | Le PoC du builder accessible montre que React Aria n'apporte rien au builder | Vue 3 redevient un candidat équivalent, plus léger |
 | Le client web devait tourner sur des mobiles lents | Svelte, pour le poids du bundle |
+| Le client web ne servait qu'à lister et activer des workflows, sans builder | HTMX, avec le rendu côté serveur et le moins de JavaScript |
 
 ## Mobile
 

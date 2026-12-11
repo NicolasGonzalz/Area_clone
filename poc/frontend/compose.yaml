@@ -16,13 +16,19 @@ services:
     image: poc-frontend-svelte
     ports: ["5103:80"]
 
+  # Autre famille : HTML rendu par le serveur (Fastify + Nunjucks), htmx pour les échanges partiels.
+  htmx:
+    build: { context: ., dockerfile: htmx/Dockerfile }
+    image: poc-frontend-htmx
+    ports: ["5104:80"]
+
   # Lancé uniquement par bench/e2e.sh (profil e2e).
   e2e:
     profiles: ["e2e"]
     build: ./tests
     image: poc-frontend-e2e
-    depends_on: [react, vue, svelte]
+    depends_on: [react, vue, svelte, htmx]
     environment:
-      APPS: react=http://react,vue=http://vue,svelte=http://svelte
+      APPS: react=http://react,vue=http://vue,svelte=http://svelte,htmx=http://htmx
     volumes:
       - ./bench/results:/results

@@ -1,0 +1,12 @@
+<form hx-post="/workflows" hx-target="#zone" novalidate>
+  <label for="name">{{ t.nameLabel }}</label>
+  <input id="name" name="name"{% if error %} aria-invalid="true" aria-describedby="name-error"{% endif %} />
+  {% if error %}<p id="name-error" role="alert">{{ t.nameRequired }}</p>{% endif %}
+  <button type="submit">{{ t.add }}</button>
+</form>
+<h2 id="list-title">{{ t.listTitle }}</h2>
+<ul aria-labelledby="list-title">
+  {% for workflow in workflows %}
+  <li>{{ workflow }}</li>
+  {% endfor %}
+</ul>
