@@ -19,6 +19,8 @@ export function serverIssues(error: Error | null, draft: Draft): Issue[] {
     const path = detail.path.replace(/\//g, '.').replace(/^body\./, '')
     const match = path.match(pathPattern)
     if (!match) return { code: 'server', detail: detail.path }
-    return { code: 'server', key: keyAt(draft, match), field: match[6] ?? match[7], detail: detail.path }
+    const key = keyAt(draft, match)
+    const field = match[6] ?? match[7]
+    return { code: key && field ? 'serverField' : 'server', key, field, detail: detail.path }
   })
 }
