@@ -1,6 +1,5 @@
 {
   "common": {
-    "appName": "AREA",
     "language": "Langue",
     "or": "ou",
     "backToLogin": "Retour à la connexion",
@@ -103,11 +102,7 @@
     "terms": "Conditions d'utilisation"
   },
   "workflows": {
-    "pageTitle": "Mes workflows - AREA",
-    "title": "Mes workflows",
-    "empty": "Tu n'as encore aucun workflow.",
-    "enabled": "Activé",
-    "disabled": "Désactivé"
+    "empty": "Tu n'as encore aucun workflow."
   },
   "nav": {
     "label": "Navigation principale",
@@ -116,7 +111,8 @@
     "settings": "Paramètres",
     "home": "AREA, retour à Mes AREA",
     "openMenu": "Menu",
-    "closeMenu": "Fermer le menu"
+    "closeMenu": "Fermer le menu",
+    "skipToContent": "Aller au contenu"
   },
   "dashboard": {
     "pageTitle": "Mes AREA - AREA",
@@ -254,6 +250,7 @@
       "noParams": "Cette étape ne demande aucun paramètre.",
       "values": "Valeurs disponibles",
       "insertValue": "Insérer {{path}} dans « {{field}} »",
+      "insertValueNoField": "Insérer {{path}}",
       "valuesHelp": "Clic sur une valeur pour l'insérer dans « {{field}} ». Une clé non déclarée est refusée à l'enregistrement.",
       "valuesPickField": "Clique d'abord dans un champ pour y insérer une valeur.",
       "triggerLocked": "Le déclencheur ne peut pas être changé sur une AREA existante : crée une nouvelle AREA pour en utiliser un autre.",
@@ -261,7 +258,11 @@
       "conditionRef": "Valeur comparée",
       "conditionOperator": "Comparaison",
       "conditionValue": "Valeur attendue",
-      "choose": "Choisir…"
+      "choose": "Choisir…",
+      "actions": "Actions sur l'étape",
+      "moveBefore": "Déplacer avant",
+      "moveAfter": "Déplacer après",
+      "remove": "Supprimer l'étape"
     },
     "issues": {
       "title_one": "{{count}} point à corriger avant d’enregistrer :",
