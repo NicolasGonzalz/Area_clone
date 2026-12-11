@@ -4,10 +4,11 @@
 // La dédup repose sur la base, pas sur le code : `trigger_events` a un UNIQUE (node_id, external_id).
 // Si deux polls (ou un poll et un renvoi du service) voient la même occurrence en même temps,
 // un seul INSERT passe, et seul celui-là crée le job. Prouvé dans poc/persistence (0 doublon).
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { jobs, triggerEvents, workflowNodes } from "../db/schema.js";
 import type { Executor } from "../db/executor.js";
 import type { NodeOutput, Occurrence } from "../services/types.js";
+import { storable, storableText } from "../shared/text.js";
 
 /**
  * Enregistre une occurrence du nœud déclencheur `nodeId` et crée son job, ou ne fait rien si elle
@@ -30,7 +31,7 @@ export async function recordOccurrence(executor: Executor, nodeId: string, occur
 
     const inserted = await tx
       .insert(triggerEvents)
-      .values({ nodeId, externalId: withoutNul(occurrence.externalId) })
+      .values({ nodeId, externalId: storableText(occurrence.externalId) })
       .onConflictDoNothing({ target: [triggerEvents.nodeId, triggerEvents.externalId] })
       .returning({ id: triggerEvents.id });
 
@@ -39,20 +40,19 @@ export async function recordOccurrence(executor: Executor, nodeId: string, occur
 
     const [job] = await tx
       .insert(jobs)
-      .values({ workflowId: trigger.workflowId, eventId: event.id, payload: outputWithoutNul(occurrence.output) })
+      .values({
+        workflowId: trigger.workflowId, eventId: event.id, payload: storableOutput(occurrence.output),
+        // clock_timestamp et non now() (figé pour toute la transaction) : les jobs d'un même poll gardent
+        // l'ordre des occurrences, donc les messages Discord sont traités dans l'ordre où ils ont été postés.
+        runAt: sql`clock_timestamp()`, createdAt: sql`clock_timestamp()`,
+      })
       .returning({ id: jobs.id });
     return job!.id;
   });
 }
 
-// Postgres refuse le caractère NUL dans un texte et dans du jsonb. Un service peut en renvoyer
-// (sujet d'un mail, message Discord) : on le retire plutôt que de perdre l'occurrence.
-function withoutNul(text: string): string {
-  return text.replaceAll("\u0000", "");
-}
-
-function outputWithoutNul(output: NodeOutput): NodeOutput {
-  return Object.fromEntries(Object.entries(output).map(([key, value]) => (
-    [withoutNul(key), typeof value === "string" ? withoutNul(value) : value]
-  )));
+// Postgres refuse le caractère NUL et les moitiés de paire UTF-16 isolées. Un service peut en renvoyer
+// (sujet d'un mail, message Discord) : on les rend stockables plutôt que de perdre l'occurrence.
+function storableOutput(output: NodeOutput): NodeOutput {
+  return storable(output) as NodeOutput;
 }

@@ -92,6 +92,19 @@ export async function finishJob(
 }
 
 /**
+ * Renouvelle le bail d'un job en cours (`locked_at = now()`), seulement si cette prise est toujours la bonne.
+ * Le moteur l'appelle avant chaque nœud : un run long n'est jamais pris pour un worker mort, et un job déjà
+ * marqué interrompu (ou repris par une autre tentative) s'arrête au lieu d'appeler d'autres services.
+ */
+export async function extendLock(job: Pick<ClaimedJob, "id" | "attempts">): Promise<boolean> {
+  const renewed = await db.update(jobs)
+    .set({ lockedAt: sql`now()` })
+    .where(and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.attempts, job.attempts)))
+    .returning({ id: jobs.id });
+  return renewed.length > 0;
+}
+
+/**
  * Prend un job, l'exécute et enregistre le résultat. Renvoie false si la file était vide.
  * Une erreur du job est enregistrée sur le job et ne remonte pas. Une erreur de la base remonte.
  */

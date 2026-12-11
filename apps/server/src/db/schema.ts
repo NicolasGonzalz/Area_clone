@@ -193,10 +193,14 @@ export const runSteps = pgTable("run_steps", {
   nodeKey: text().notNull(),
   service: text(),
   type: text(),
+  position: integer().notNull(),                 // ordre d'exécution dans le run, à partir de 1
   status: stepStatus().notNull(),
   input: jsonb(),
   output: jsonb(),
   error: text(),
+  startedAt: timestamp({ withTimezone: true }).notNull(),
+  finishedAt: timestamp({ withTimezone: true }).notNull(),
 }, (t) => [
+  unique("run_steps_position").on(t.runId, t.position),
   check("run_steps_error_iff_failed", sql`(${t.status} = 'failed') = (${t.error} IS NOT NULL)`),
 ]);

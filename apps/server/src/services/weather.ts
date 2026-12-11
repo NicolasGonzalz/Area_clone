@@ -95,6 +95,7 @@ export function createWeatherService(dependencies: WeatherDependencies = {}): Se
   const rainTomorrow: PollingAction<typeof rainTomorrowParams> = {
     mode: "polling",
     type: "rain_tomorrow",
+    pollIntervalMs: 30 * 60_000, // au plus un déclenchement par jour : inutile de demander plus souvent
     name: text("Pluie prévue demain", "Rain forecast for tomorrow"),
     description: text(
       "Se déclenche une fois par jour quand de la pluie est prévue le lendemain dans la ville.",
@@ -142,6 +143,7 @@ export function createWeatherService(dependencies: WeatherDependencies = {}): Se
   const tempAbove: PollingAction<typeof tempAboveParams> = {
     mode: "polling",
     type: "temp_above",
+    pollIntervalMs: 30 * 60_000,
     name: text("Température au-dessus d'un seuil", "Temperature above a threshold"),
     description: text(
       "Se déclenche une fois par jour quand la température actuelle dépasse le seuil (°C).",

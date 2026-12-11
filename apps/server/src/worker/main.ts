@@ -1,10 +1,13 @@
 // Point d'entrée du processus worker.
 import { pool } from "../db/client.js";
+import { createJobHandler } from "../engine/run.js";
+import { services } from "../services/registry.js";
 import { requireIntEnv } from "../shared/env.js";
-import { describeError, JobError } from "./errors.js";
-import { failInterruptedJobs, purgeOldEvents, runJobLanes, type JobHandler } from "./jobs.js";
+import { describeError } from "./errors.js";
+import { failInterruptedJobs, purgeOldEvents, runJobLanes } from "./jobs.js";
 import { runLoop } from "./loop.js";
 import { every } from "./periodic.js";
+import { createPoller } from "./polling.js";
 
 const intervalMs = requireIntEnv("WORKER_INTERVAL_MS");
 // Nombre de jobs exécutés en parallèle par ce worker. Doit rester sous la taille du pool de connexions (10).
@@ -13,23 +16,31 @@ if (concurrency < 1 || concurrency > 8) throw new Error("WORKER_CONCURRENCY doit
 
 // Seuils de doc/schema-db.md (section 3), à revoir après le MVP avec les temps réels des services.
 const MINUTE = 60_000;
-const JOB_LOCK_TIMEOUT_MS = 10 * MINUTE;  // au-dessus de la durée max d'un job (50 nœuds × 10 s)
+// Le moteur renouvelle le bail avant chaque nœud : ce seuil n'est dépassé que par un worker mort ou bloqué,
+// jamais par un run long (un nœud dure au plus 10 s).
+const JOB_LOCK_TIMEOUT_MS = 10 * MINUTE;
 const EVENT_RETENTION_DAYS = 30;
+const DEFAULT_POLL_INTERVAL_MS = MINUTE; // pour une action qui ne déclare pas son intervalle
 
 // Fail fast : si la base est injoignable au démarrage, on s'arrête tout de suite.
 await pool.query("SELECT 1");
 console.log(`worker : connecté à la base, ${concurrency} job(s) en parallèle`);
 
-// Arrêt propre (Ctrl+C, docker stop) : on termine les jobs en cours, puis on ferme la base.
+// Arrêt propre (Ctrl+C, docker stop) : les polls en cours sont annulés (sans risque), les jobs en cours se
+// terminent (un run coupé au milieu aurait déjà eu des effets), puis on ferme la base. Voir stop_grace_period.
 const stop = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => stop.abort());
 }
 
-// Le moteur d'exécution arrive avec #34 : d'ici là, un job pris échoue avec une raison explicite.
-const executeJob: JobHandler = async () => {
-  throw new JobError("engine_not_implemented");
-};
+// Moteur et polling sur le registre réel des services.
+// À brancher avec #128 : `authorize`, la vérification « ce salon Discord appartient à l'utilisateur » à l'exécution.
+// Sans elle, un utilisateur pourrait viser le salon d'un autre serveur où le bot est présent : à faire avant
+// toute ouverture à d'autres utilisateurs que l'équipe (doc/schema-db.md, section 6).
+const executeJob = createJobHandler({ registry: services });
+const poller = createPoller({
+  registry: services, defaultIntervalMs: DEFAULT_POLL_INTERVAL_MS, batchSize: concurrency, signal: stop.signal,
+});
 
 const markInterruptedJobs = every(MINUTE, async () => {
   const count = await failInterruptedJobs(JOB_LOCK_TIMEOUT_MS);
@@ -40,7 +51,7 @@ const purgeEvents = every(24 * 60 * MINUTE, async () => {
   if (count > 0) console.log(`worker : ${count} occurrence(s) de plus de ${EVENT_RETENTION_DAYS} jours supprimée(s)`);
 });
 
-// Deux boucles indépendantes : un job lent ne retarde ni l'entretien ni (plus tard) le polling.
+// Trois boucles indépendantes : un job lent ne retarde ni le polling ni l'entretien.
 // Une erreur de la base est journalisée et la boucle réessaie au tour suivant, au lieu d'arrêter
 // le worker en abandonnant les jobs en cours des autres voies.
 await Promise.all([
@@ -54,9 +65,19 @@ await Promise.all([
     try {
       await markInterruptedJobs();
       await purgeEvents();
-      // Dev 2 : poller les déclencheurs dus (#104).
     } catch (error) {
       console.error(`worker : erreur d'entretien, nouvel essai — ${describeError(error)}`);
+    }
+  }, intervalMs, stop.signal),
+  // Polling : les échecs d'un service sont journalisés par le poller lui-même ; ici, seulement ceux de la base.
+  runLoop(async () => {
+    try {
+      // Enchaîne les tours tant qu'il reste des nœuds dus (plus que batchSize), sauf arrêt demandé.
+      while (!stop.signal.aborted && (await poller.pollDue()) === concurrency) {
+        // nœuds suivants
+      }
+    } catch (error) {
+      console.error(`worker : erreur du polling, nouvel essai — ${describeError(error)}`);
     }
   }, intervalMs, stop.signal),
 ]);
