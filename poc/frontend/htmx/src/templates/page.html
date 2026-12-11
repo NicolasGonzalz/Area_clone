@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AREA PoC</title>
+    <script src="/assets/htmx.min.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>{{ t.title }}</h1>
+      <label for="lang">{{ t.language }}</label>
+      <select id="lang" name="lang" hx-post="/lang" hx-trigger="change">
+        {% for code, label in languages %}
+        <option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <div id="zone">{% include "zone.html" %}</div>
+    </main>
+  </body>
+</html>
