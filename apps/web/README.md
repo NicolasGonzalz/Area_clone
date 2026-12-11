@@ -41,6 +41,8 @@ npm run dev       # http://localhost:5173
 | `npm run gen:api` | Régénère les types TypeScript depuis `apps/server/openapi.yaml` |
 | `npm run i18n:check` | Vérifie que `fr.json` et `en.json` ont exactement les mêmes clés |
 | `npm test` | Tests Vitest en mode surveillance (`npm test -- --run` pour un seul passage) |
+| `npm run a11y:axe` | Audit axe-core de tous les écrans (serveur et fausse API lancés, voir [doc/accessibility.md](../../doc/accessibility.md)) |
+| `npm run a11y:keyboard` | Parcours au clavier seul, dont la création d'une AREA complète |
 
 ## Organisation
 
@@ -111,6 +113,13 @@ la fausse API.
 
 Depuis la racine du dépôt : `docker compose up --build`. Le site est sur http://localhost:8081, l'API sur
 http://localhost:8080.
+
+## Documentation
+
+- [doc/builder-web.md](../../doc/builder-web.md) : le builder, pourquoi un canvas, clavier et lecteur d'écran, mapping `{{ … }}`.
+- [doc/accessibility.md](../../doc/accessibility.md) : audit WCAG 2.2 AA du client web.
+- [doc/selection-front-end.md](../../doc/selection-front-end.md) : choix de la stack.
+- [doc/rgpd-front.md](../../doc/rgpd-front.md) : RGPD côté front.
 
 ## Conventions
 

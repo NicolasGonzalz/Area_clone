@@ -43,7 +43,7 @@ export default function BuilderHeader({ isSaving, onSave, deletion }: Props) {
             onConfirm={deletion.onConfirm}
           />
         )}
-        <Button size="sm" isPending={isSaving} onPress={onSave}>{t('builder.header.save')}</Button>
+        <Button id="builder-save" size="sm" isPending={isSaving} onPress={onSave}>{t('builder.header.save')}</Button>
       </div>
     </header>
   )

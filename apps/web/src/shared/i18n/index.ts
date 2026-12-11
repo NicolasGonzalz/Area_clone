@@ -2,8 +2,6 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import fr from './locales/fr.json'
 import en from './locales/en.json'
-// Textes légaux (mentions, confidentialité, conditions) dans des fichiers à part : le client mobile
-// les reprend tels quels, pour que les deux clients affichent exactement le même texte.
 import legalFr from '../legal/fr.json'
 import legalEn from '../legal/en.json'
 

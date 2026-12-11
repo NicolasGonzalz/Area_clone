@@ -3,23 +3,19 @@ import type { Node, NodeProps } from '@xyflow/react'
 import { Button } from 'react-aria-components'
 import { useTranslation } from 'react-i18next'
 import { useBuilder } from '../../model/builderContext'
+import { useStepActions } from '../../hooks/useStepActions'
 import type { ConditionNodeData } from '../../model/layout'
 import { Cross } from './icons'
 import styles from './FlowNodes.module.css'
 
 export default function ConditionNode({ data }: NodeProps<Node<ConditionNodeData, 'condition'>>) {
   const { t } = useTranslation()
-  const { draft, selectedKey, select, dispatch, issues, showIssues, announce } = useBuilder()
+  const { draft, selectedKey, select, issues, showIssues } = useBuilder()
+  const { remove } = useStepActions(data.nodeKey)
   const condition = draft.condition
   if (!condition) return null
   const isSelected = selectedKey === data.nodeKey
   const hasIssue = showIssues && issues.some((issue) => issue.key === data.nodeKey)
-
-  const remove = () => {
-    dispatch({ type: 'remove', key: data.nodeKey })
-    if (isSelected) select(null)
-    announce(t('builder.announce.removed', { key: data.nodeKey }))
-  }
 
   return (
     <div className={`${styles.condition} ${isSelected ? styles.selected : ''} ${hasIssue ? styles.invalid : ''}`}>

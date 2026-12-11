@@ -11,6 +11,8 @@
     "test": "vitest",
     "typecheck": "tsc -b --noEmit",
     "i18n:check": "node scripts/compare-locale-keys.mjs src/shared/i18n/locales/fr.json src/shared/i18n/locales/en.json && node scripts/compare-locale-keys.mjs src/shared/legal/fr.json src/shared/legal/en.json",
+    "a11y:axe": "node scripts/a11y/axe-audit.mjs",
+    "a11y:keyboard": "node scripts/a11y/keyboard.mjs",
     "gen:api": "npx --yes openapi-typescript@7.13.0 ../server/openapi.yaml --empty-objects-unknown -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
@@ -41,6 +43,7 @@
     "globals": "^17.14.0",
     "jsdom": "^31.0.1",
     "msw": "^3.0.8",
+    "playwright": "^1.65.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.4.0",

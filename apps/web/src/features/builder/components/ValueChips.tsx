@@ -24,7 +24,7 @@ export default function ValueChips({ references, targetLabel, onInsert }: Props)
               className={styles.chip}
               isDisabled={!targetLabel}
               onPress={() => onInsert(reference.path)}
-              aria-label={t('builder.panel.insertValue', { path: reference.path, field: targetLabel ?? '' })}
+              aria-label={targetLabel ? t('builder.panel.insertValue', { path: reference.path, field: targetLabel }) : t('builder.panel.insertValueNoField', { path: reference.path })}
             >
               <code>{reference.path}</code>
             </Button>

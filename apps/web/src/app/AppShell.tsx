@@ -17,6 +17,7 @@ export default function AppShell() {
 
   return (
     <div className={styles.shell}>
+      <a href="#main-content" className={styles.skip}>{t('nav.skipToContent')}</a>
       <aside className={styles.sidebar}>
         <div className={styles.topBar}>
           <Link href={paths.workflows} className={styles.home} aria-label={t('nav.home')} onPress={() => setMenuOpen(false)}>
@@ -40,7 +41,7 @@ export default function AppShell() {
         </div>
       </aside>
       <div className={styles.content}>
-        <main className={styles.main}>
+        <main id="main-content" tabIndex={-1} className={styles.main}>
           <Outlet />
         </main>
         <SiteFooter />

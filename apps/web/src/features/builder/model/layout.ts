@@ -7,6 +7,7 @@ export type StepNodeData = {
   service: string
   type: string
   isTrigger: boolean
+  location: Location | null
   canMoveBefore: boolean
   canMoveAfter: boolean
 }
@@ -21,7 +22,7 @@ const branchGap = 140
 const addId = (location: Location | 'trigger') => `add-${location}`
 
 function edge(source: string, target: string, extra: Partial<Edge> = {}): Edge {
-  return { id: `${source}->${target}`, source, target, type: 'smoothstep', ...extra }
+  return { id: `${source}->${target}`, source, target, type: 'smoothstep', domAttributes: { 'aria-hidden': true }, ...extra }
 }
 
 function chain(reactions: Reaction[], start: { x: number; y: number }, location: Location) {
@@ -34,6 +35,7 @@ function chain(reactions: Reaction[], start: { x: number; y: number }, location:
       service: reaction.service,
       type: reaction.type,
       isTrigger: false,
+      location,
       canMoveBefore: index > 0,
       canMoveAfter: index < reactions.length - 1,
     },
@@ -58,7 +60,7 @@ export function layoutDraft(draft: Draft): { nodes: FlowNode[]; edges: Edge[] } 
     id: triggerKey,
     type: 'step',
     position: { x: 0, y: 0 },
-    data: { nodeKey: triggerKey, service: draft.trigger.service, type: draft.trigger.type, isTrigger: true, canMoveBefore: false, canMoveAfter: false },
+    data: { nodeKey: triggerKey, service: draft.trigger.service, type: draft.trigger.type, isTrigger: true, location: null, canMoveBefore: false, canMoveAfter: false },
   }
   const steps = chain(draft.steps, { x: columnGap, y: 0 }, 'steps')
   const nodes: FlowNode[] = [trigger, ...steps.nodes]
