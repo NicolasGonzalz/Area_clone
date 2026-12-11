@@ -9,7 +9,11 @@ avec lui. SEC-GDPR ne fait pas partie de notre sélection : ce document couvre l
 | Donnée | Où | Pourquoi | Consentement |
 |---|---|---|---|
 | Langue choisie (`area.lang`) | `localStorage` | Garder fr ou en d'une visite à l'autre | Non requis : préférence demandée par l'utilisateur, aucune donnée personnelle |
-| Session | À trancher avec le back (mémoire ou cookie `HttpOnly`) | Rester connecté | Non requis : strictement nécessaire au service |
+| Thème choisi (`area.theme`) | `localStorage` | Garder le thème système, clair ou sombre d'une visite à l'autre | Non requis : préférence demandée par l'utilisateur, aucune donnée personnelle |
+| Session (`area_session`) | Cookie posé par le serveur : `HttpOnly`, `Secure`, `SameSite=Lax` | Rester connecté | Non requis : strictement nécessaire au service |
+
+Le cookie de session est illisible pour le JavaScript de la page (`HttpOnly`) : le front ne voit jamais le jeton.
+Le serveur l'efface à la déconnexion.
 
 Aucun token de session ni token OAuth d'un service n'est mis dans `localStorage` ou `sessionStorage`.
 
@@ -37,19 +41,20 @@ tiers. Aucune requête ne doit apparaître.
 
 ## Données saisies
 
-- Connexion : nom d'utilisateur et mot de passe, rien d'autre.
+- Connexion et inscription : adresse email et mot de passe, rien d'autre.
 - Le mot de passe n'est jamais affiché dans la console ni conservé par le front.
-- Connexion avec Google ou GitHub : le front redirige vers le serveur, qui gère le flux. Le front ne voit
-  ni le `code` ni les tokens du fournisseur.
+- Connexion avec Google : le front redirige vers le serveur, qui gère le flux. Le front ne voit ni le `code`
+  ni les tokens du fournisseur.
 
 ## Pages légales et consentement
 
 Faites côté web, en français et en anglais, liées depuis le pied de page de toutes les pages :
 
 - **Mentions légales** (`/legal-notice`), **Confidentialité** (`/privacy`), **Conditions d'utilisation** (`/terms`).
-  Les textes sont dans `apps/web/src/shared/i18n/locales/*.json`, sous `legal`.
+  Les textes sont dans `apps/web/src/shared/legal/` (`fr.json`, `en.json`), source unique reprise par le client
+  mobile.
 - À l'inscription, une case **non cochée par défaut** pour accepter les conditions et la politique de
-  confidentialité. Sans elle, le formulaire refuse l'envoi. Le choix est envoyé au serveur (`acceptedTerms`)
+  confidentialité. Sans elle, le formulaire refuse l'envoi. Le choix est envoyé au serveur (`accepted_terms`)
   pour qu'il garde une trace du consentement.
 
 ## À faire avant une mise en ligne publique
