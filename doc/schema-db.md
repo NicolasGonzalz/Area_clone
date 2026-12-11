@@ -251,10 +251,14 @@ CREATE TABLE run_steps (
   node_key text NOT NULL,                        -- copies : l'historique reste lisible
   service  text,
   type     text,
+  position integer NOT NULL,                     -- ordre d'exécution dans le run, à partir de 1
   status   step_status NOT NULL,
   input    jsonb,                                -- config après résolution des {{ }}
   output   jsonb,
   error    text,
+  started_at  timestamptz NOT NULL,
+  finished_at timestamptz NOT NULL,
+  UNIQUE (run_id, position),
   CHECK ((status = 'failed') = (error IS NOT NULL))
 );
 ```
@@ -263,13 +267,15 @@ CREATE TABLE run_steps (
 
 ### Polling (Gmail, Google Calendar, Spotify, Discord, Météo)
 
-1. Le worker prend les `trigger_states` dus (`next_poll_at <= now()`, workflow activé) avec `FOR UPDATE SKIP LOCKED` : deux workers ne pollent jamais le même nœud en même temps.
-2. Il appelle le service avec le `cursor` (timeout de 10 s).
+Code : `src/worker/polling.ts`.
+
+1. Le worker prend les `trigger_states` dus (`next_poll_at <= now()`, workflow activé) avec `FOR UPDATE SKIP LOCKED`, et pose un **bail** dans la même transaction courte (`next_poll_at = now() + 2 min`) : deux workers ne pollent jamais le même nœud en même temps, et aucune transaction ne reste ouverte pendant l'appel au service.
+2. Il appelle le service avec le `cursor` (timeout de 10 s, `callService`). Le curseur est lu en texte (`cursor::text`) puis décodé : Drizzle relit une valeur jsonb texte comme du JSON, et le curseur Discord `"1579927550434480233"` reviendrait en nombre arrondi.
 3. **Premier poll** (`cursor` NULL) : il enregistre seulement le curseur actuel, **sans déclencher**. Sinon, activer un workflow rejouerait tout l'historique de la boîte mail.
 4. Sinon, dans **une seule transaction** :
-   - pour chaque élément, `INSERT INTO trigger_events … ON CONFLICT DO NOTHING RETURNING id` ;
-   - si une ligne revient, `INSERT INTO jobs (…, event_id, payload)` ; si aucune ne revient, l'élément est déjà connu et on ne fait rien ;
-   - mise à jour de `cursor` et de `next_poll_at`.
+   - mise à jour de `cursor` et de `next_poll_at` (intervalle de l'action : 15 s pour Discord, 30 min pour Météo, 1 min par défaut), **seulement si le curseur est toujours celui lu à la prise** : nœud supprimé, workflow désactivé ou autre worker passé entre-temps, rien n'est écrit ;
+   - pour chaque élément, l'un après l'autre, `recordOccurrence` : `INSERT INTO trigger_events … ON CONFLICT DO NOTHING RETURNING id`, puis `INSERT INTO jobs (…, event_id, payload)` si une ligne revient.
+5. Un service en échec (ou trop lent) ne bloque pas les autres : l'erreur est journalisée, le curseur ne bouge pas, et le nœud est repollé à l'intervalle suivant. Un service inconnu ou une config devenue invalide : nœud mis de côté une heure.
 
 ### Webhook (GitHub)
 
@@ -280,10 +286,12 @@ CREATE TABLE run_steps (
 ### Exécution d'un job
 
 1. Prise : `SELECT … FROM jobs WHERE status = 'pending' AND run_at <= now() ORDER BY run_at LIMIT 1 FOR UPDATE SKIP LOCKED`, puis `status = 'running'`, `locked_at = now()`, `attempts + 1`, et commit.
-2. Création du `runs` (`running`). Ensuite, exécution des nœuds par `position` :
-   - **Références** : résolution des `{{ key.champ }}` depuis `payload` (pour `trigger`) et depuis les `output` des étapes précédentes. C'est une substitution de données uniquement, jamais une évaluation de code. Si une valeur manque, l'étape échoue avec `missing_value`.
-   - **Condition** : elle est évaluée, puis on ne suit que les nœuds de la branche choisie.
-   - **Historique** : chaque nœud exécuté écrit un `run_steps` (`input`, `output`, `error`).
+2. Si le workflow a été désactivé entre-temps : job `failed` (`workflow_disabled`), aucun run. Sinon, création du `runs` (`running`), puis exécution des nœuds par `position` (code : `src/engine/run.ts`) :
+   - **Références** : résolution des `{{ key.champ }}` depuis `payload` (pour `trigger`) et depuis les `output` des étapes précédentes (`src/workflows/references.ts`, le même module que la validation de l'api). C'est une substitution de données uniquement, jamais une évaluation de code. Si une valeur manque, l'étape échoue avec `missing_value`.
+   - **Config revalidée** après résolution par le schéma du nœud (`invalid_config`), puis appel du service par `callService` (10 s, `service_timeout`). La sortie doit être un objet de valeurs simples (`invalid_output`).
+   - **Condition** (`src/engine/condition.ts`) : `exists` = valeur présente et non vide ; `equals` = texte exact, ou égalité numérique si la valeur lue est un nombre ; `contains` = sans tenir compte des majuscules ni des accents ; `greater_than` = comparaison numérique stricte, avec la même lecture des nombres que la validation de l'api (`condition_not_a_number` sinon). Une valeur absente fait échouer (`missing_value`), sauf avec `exists`. Ensuite, on ne suit que les nœuds de la branche choisie ; une branche vide ne fait rien.
+   - **Historique** : chaque nœud exécuté, condition comprise, écrit un `run_steps` (`position`, `input`, `output`, `error`, heures de début et de fin). Le caractère NUL est retiré de tout ce qui est écrit.
+   - **Vérification par service** (`authorize`) : point d'accroche prévu pour la vérification Discord à l'exécution (section 6). **Pas encore branché** dans `src/worker/main.ts` : à faire avec #128, avant toute ouverture à d'autres utilisateurs que l'équipe.
 3. Fin, en une transaction : `runs` (`success` ou `failed`), `jobs` (`done` ou `failed`) et `locked_at = NULL`. Le run s'arrête à la première étape en échec. La mise à jour du job ne s'applique que s'il est encore `running` avec le même `attempts` : un worker en retard n'écrase jamais une autre tentative. Un job `failed` ferme aussi son run s'il est resté `running`.
 
 **Code d'erreur du job** (`jobs.error`) : jamais le message brut d'une erreur, qui peut contenir la requête SQL et ses paramètres (un jeton, le contenu d'un mail). Seules les erreurs levées par notre code (`JobError`) gardent leur code (`job_error` si ce code est vide) ; une erreur de requête devient `database_error`, toute autre erreur `internal_error`.
@@ -342,7 +350,7 @@ désactivés, et l'étape échoue avec une erreur explicite.
 - `service` et `type` existent dans le catalogue, et `config` respecte le schéma zod du nœud ;
 - chaque `{{ key.champ }}` pointe vers un nœud **précédent** qui **déclare** ce champ, et jamais vers un nœud de l'autre branche (un nœud `else` ne peut pas lire un nœud `then`) ;
 - le service ou le type du trigger n'a pas changé (en modification) ;
-- **Discord** : le `channel_id` appartient au serveur (`guild_id`) de l'utilisateur. Le bot étant présent sur les serveurs de tous les utilisateurs, sans cette vérification un utilisateur pourrait lire ou poster dans le salon d'un autre. Trois règles en découlent : `channel_id` est **littéral**, une référence `{{ }}` y est refusée (sinon le vrai salon n'est connu qu'à l'exécution) ; le `guild_id` renvoyé par `GET /channels/{id}` doit être **égal** à celui de la connexion (un salon privé avec le bot n'a pas de `guild_id` : refusé) ; la même vérification est **refaite par le worker avant chaque appel**, car l'utilisateur peut quitter le serveur ou reconnecter Discord sur un autre après l'enregistrement. Le service revalide aussi le format du salon avant chaque requête (`discord_invalid_channel`) ;
+- **Discord** : le `channel_id` appartient au serveur (`guild_id`) de l'utilisateur. Le bot étant présent sur les serveurs de tous les utilisateurs, sans cette vérification un utilisateur pourrait lire ou poster dans le salon d'un autre. Trois règles en découlent : `channel_id` est **littéral**, une référence `{{ }}` y est refusée (sinon le vrai salon n'est connu qu'à l'exécution ; fait, `literalParams`) ; le `guild_id` renvoyé par `GET /channels/{id}` doit être **égal** à celui de la connexion (un salon privé avec le bot n'a pas de `guild_id` : refusé) ; la même vérification est **refaite par le worker avant chaque appel**, car l'utilisateur peut quitter le serveur ou reconnecter Discord sur un autre après l'enregistrement. **État au 11/12/2026 : ni la vérification à l'enregistrement ni celle de l'exécution ne sont faites** (#128). Le worker a le point d'accroche (`authorize`, pour le moteur et le polling), pas encore branché. Tant que ce n'est pas fait, n'importe quel compte peut lire ou écrire dans un salon d'un autre serveur où se trouve le bot : l'instance ne doit pas être ouverte à d'autres utilisateurs que l'équipe. Le service revalide aussi le format du salon avant chaque requête (`discord_invalid_channel`) ;
 - **boucles évidentes** refusées : « nouvelle issue sur le dépôt X → créer une issue sur X », « mail reçu → envoyer un mail à soi-même ». (Pas besoin pour Discord : le bot ignore ses propres messages.)
 
 ## 7. Particularités des services
