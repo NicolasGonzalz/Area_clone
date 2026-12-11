@@ -1,6 +1,6 @@
-import { useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { apiErrorMessage } from '../../../shared/api/errorMessage'
 import type { Catalog } from '../../../shared/catalog/useCatalog'
 import { paths } from '../../../app/paths'
@@ -28,6 +28,8 @@ type Props = {
 export default function BuilderEditor({ initialDraft, workflowId, catalog }: Props) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
+  const justCreated = (location.state as { created?: boolean } | null)?.created === true
   const saveMutation = useSaveWorkflow()
   const deleteMutation = useDeleteWorkflow()
   const [draft, dispatch] = useReducer(builderReducer, initialDraft)
@@ -42,6 +44,16 @@ export default function BuilderEditor({ initialDraft, workflowId, catalog }: Pro
   const localIssues = useMemo(() => validateDraft(draft, catalog), [draft, catalog])
   const issues = [...localIssues, ...serverIssues(saveMutation.error, draft)]
 
+  useEffect(() => {
+    if (!justCreated) return
+    document.getElementById('builder-save')?.focus()
+    const timer = window.setTimeout(() => {
+      announce(t('builder.announce.saved'))
+      navigate(location.pathname, { replace: true, state: null })
+    }, 100)
+    return () => window.clearTimeout(timer)
+  }, [justCreated, location.pathname, navigate, t])
+
   const onSave = () => {
     setShowIssues(true)
     if (localIssues.length > 0) {
@@ -55,7 +67,7 @@ export default function BuilderEditor({ initialDraft, workflowId, catalog }: Pro
           markSaved()
           setSavedDraft(draft)
           announce(t('builder.announce.saved'))
-          if (!workflowId) navigate(paths.workflowEdit(workflow.id), { replace: true })
+          if (!workflowId) navigate(paths.workflowEdit(workflow.id), { replace: true, state: { created: true } })
         },
       },
     )
