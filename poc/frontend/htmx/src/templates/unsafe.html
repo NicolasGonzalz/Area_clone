@@ -1,0 +1,13 @@
+{# Contrôle négatif du test XSS : l'échappatoire `| safe` insère le HTML tel quel. #}
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AREA PoC</title>
+  </head>
+  <body>
+    <main>
+      <p>{{ xss | safe }}</p>
+    </main>
+  </body>
+</html>
