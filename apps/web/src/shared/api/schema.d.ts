@@ -365,8 +365,12 @@ export interface paths {
         put?: never;
         /**
          * Activer un workflow
-         * @description Crée la surveillance du déclencheur (curseur de polling ou webhook chez le service).
-         *     Si elle ne peut pas être créée, le workflow reste désactivé.
+         * @description Crée la surveillance du déclencheur (curseur de polling ou webhook chez le service). Le premier poll
+         *     sert de point de départ : activer ne rejoue pas l'historique du service. Un workflow déjà activé
+         *     est renvoyé tel quel. Si la surveillance ne peut pas être créée, le workflow reste désactivé. Refusé (422) :
+         *     - `workflow_invalid` : le workflow ne correspond plus au catalogue (détail dans `details`) ;
+         *     - `service_not_connected` : un service OAuth2 utilisé n'est pas connecté (un élément de `details` par service) ;
+         *     - `trigger_not_supported` : déclencheur en webhook, pas encore activable.
          */
         post: operations["enableWorkflow"];
         delete?: never;
@@ -384,7 +388,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Désactiver un workflow */
+        /**
+         * Désactiver un workflow
+         * @description Supprime la surveillance du déclencheur : une réactivation repart d'un nouveau point de départ.
+         *     Les exécutions pas encore commencées sont annulées, celle en cours se termine. Un workflow déjà
+         *     désactivé est renvoyé tel quel.
+         */
         post: operations["disableWorkflow"];
         delete?: never;
         options?: never;
