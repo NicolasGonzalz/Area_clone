@@ -82,7 +82,10 @@
       "payload_too_large": "The data sent is too large.",
       "internal_error": "The server ran into an error. Try again in a moment.",
       "unsupported_media_type": "The format of the data sent is not accepted.",
-      "invalid_origin": "The request was refused for security reasons. Reload the page and try again."
+      "invalid_origin": "The request was refused for security reasons. Reload the page and try again.",
+      "workflow_invalid": "The AREA has errors. Fix the listed issues and try again.",
+      "workflow_enabled": "This AREA is active: turn it off in My AREA before editing or deleting it.",
+      "trigger_changed": "The trigger of an existing AREA cannot change: create a new AREA."
     }
   },
   "notFound": {
@@ -133,15 +136,7 @@
       "active": "Active",
       "actions": "Actions"
     },
-    "reactions_one": "{{count}} reaction",
-    "reactions_other": "{{count}} reactions",
-    "conditionAnd": "Condition + {{reactions}}",
     "paused": "Paused",
-    "runStatus": {
-      "success": "Succeeded · {{time}}",
-      "failed": "Failed · {{time}}",
-      "running": "Running · {{time}}"
-    },
     "toggle": "Enable “{{name}}”",
     "edit": "Edit",
     "editNamed": "Edit “{{name}}”"
@@ -274,7 +269,10 @@
       "unknownReference": "{{key}}: the value {{detail}} does not exist at this point of the workflow.",
       "conditionRef": "{{key}}: pick the compared value.",
       "conditionValue": "{{key}}: enter the expected value.",
-      "server": "The server refused: {{detail}}"
+      "conditionNumberRef": "{{key}}: “is greater than” compares numbers, and {{detail}} is not one.",
+      "conditionNumberValue": "{{key}}: “is greater than” needs a number as the value.",
+      "server": "The server refused: {{detail}}",
+      "serverField": "{{key}}: the server rejects the value of “{{field}}”."
     },
     "announce": {
       "added": "{{label}} added to {{location}}.",
