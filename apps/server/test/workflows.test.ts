@@ -4,20 +4,43 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Ajv } from "ajv";
 import ajvFormats from "ajv-formats";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 import { db, pool } from "../src/db/client.js";
-import { users, workflowNodes, workflows } from "../src/db/schema.js";
+import { jobs, serviceConnections, triggerStates, users, workflowNodes, workflows } from "../src/db/schema.js";
 import { contractSchemas } from "../src/api/contract.js";
 import { createSession } from "../src/auth/sessions.js";
+import type { Service } from "../src/services/types.js";
 import type { WorkflowInput } from "../src/workflows/types.js";
 import { buildTestApp } from "./helpers/app.js";
 import { createTestService } from "./helpers/test-service.js";
 
 let app: FastifyInstance;
+
+// Deux services minimaux pour l'activation : l'un en OAuth2 (à connecter), l'autre avec un déclencheur webhook.
+const noParams = z.strictObject({});
+const label = { fr: "x", en: "x" };
+const oauthService: Service = {
+  id: "oauth", name: { fr: "OAuth", en: "OAuth" }, auth: "oauth2",
+  actions: [{
+    mode: "polling", type: "tick", name: label, description: label, params: noParams, outputs: [],
+    poll: async () => ({ cursor: null, occurrences: [] }),
+  }],
+  reactions: [{ type: "act", name: label, description: label, params: noParams, outputs: [], execute: async () => ({}) }],
+};
+const webhookService: Service = {
+  id: "hook", name: { fr: "Hook", en: "Hook" }, auth: "api_key",
+  actions: [{
+    mode: "webhook", type: "push", name: label, description: label, params: noParams, outputs: [],
+    subscribe: async () => ({ externalId: "x", secret: "x" }), unsubscribe: async () => {},
+    verifySignature: () => true, parseEvent: () => null,
+  }],
+  reactions: [],
+};
 const createdUsers: string[] = [];
 
 beforeAll(async () => {
-  app = await buildTestApp({ services: [createTestService().service] });
+  app = await buildTestApp({ services: [createTestService().service, oauthService, webhookService] });
 });
 
 afterAll(async () => {
@@ -228,5 +251,130 @@ describe("supprimer", () => {
     expect((await remove(headers, id)).statusCode).toBe(204);
     expect((await read(headers, id)).statusCode).toBe(404);
     expect(await nodesOf(id)).toHaveLength(0);
+  });
+});
+
+describe("activer et désactiver (#37)", () => {
+  const enable = (headers: Headers, id: string) => app.inject({ method: "POST", url: `/workflows/${id}/enable`, headers });
+  const disable = (headers: Headers, id: string) => app.inject({ method: "POST", url: `/workflows/${id}/disable`, headers });
+  const statesOf = async (workflowId: string) => (await db.select({ state: triggerStates }).from(triggerStates)
+    .innerJoin(workflowNodes, eq(workflowNodes.id, triggerStates.nodeId))
+    .where(eq(workflowNodes.workflowId, workflowId))).map((row) => row.state);
+  const enabledOf = async (workflowId: string) =>
+    (await db.select({ enabled: workflows.enabled }).from(workflows).where(eq(workflows.id, workflowId)))[0]!.enabled;
+  const act = (key: string) => ({ key, service: "oauth", type: "act", config: {} });
+
+  it("active : curseur vide sur le déclencheur (le premier poll sert de point de départ), une seule fois", async () => {
+    const { headers } = await signedInUser();
+    const { id } = (await create(headers)).json();
+
+    const response = await enable(headers, id);
+    expect(response.statusCode).toBe(200);
+    expect(matchesContract("WorkflowSummary", response.json())).toBe(true);
+    expect(response.json()).toMatchObject({ id, enabled: true, trigger: { service: "test", type: "manual" } });
+    const [state, ...others] = await statesOf(id);
+    expect(others).toHaveLength(0);
+    expect(state!.cursor).toBeNull();
+
+    // Un double clic ne renvoie pas d'erreur et ne recrée rien.
+    expect((await enable(headers, id)).json().enabled).toBe(true);
+    expect(await statesOf(id)).toHaveLength(1);
+    expect((await app.inject({ method: "GET", url: "/workflows", headers })).json()[0].enabled).toBe(true);
+    expect((await replace(headers, id, { ...sample, name: "x" })).json().error).toBe("workflow_enabled");
+  });
+
+  it("désactive : curseur supprimé, une réactivation repart d'un curseur vide", async () => {
+    const { headers } = await signedInUser();
+    const { id } = (await create(headers)).json();
+    await enable(headers, id);
+    await db.update(triggerStates).set({ cursor: 42 }).where(eq(triggerStates.nodeId, (await statesOf(id))[0]!.nodeId));
+
+    const response = await disable(headers, id);
+    expect(response.statusCode).toBe(200);
+    expect(matchesContract("WorkflowSummary", response.json())).toBe(true);
+    expect(response.json().enabled).toBe(false);
+    expect(await statesOf(id)).toHaveLength(0);
+    expect(await enabledOf(id)).toBe(false);
+    expect((await disable(headers, id)).statusCode).toBe(200); // déjà désactivé : rien ne change
+
+    await enable(headers, id);
+    expect((await statesOf(id))[0]!.cursor).toBeNull();
+  });
+
+  it("désactive : les jobs pas encore pris ne s'exécuteront pas, celui en cours n'est pas touché", async () => {
+    const { headers } = await signedInUser();
+    const { id } = (await create(headers)).json();
+    await enable(headers, id);
+    const [pending] = await db.insert(jobs).values({ workflowId: id, payload: {} }).returning();
+    const [running] = await db.insert(jobs).values({ workflowId: id, payload: {}, status: "running", lockedAt: new Date() }).returning();
+
+    await disable(headers, id);
+    const after = new Map((await db.select().from(jobs).where(eq(jobs.workflowId, id))).map((job) => [job.id, job]));
+    expect(after.get(pending!.id)).toMatchObject({ status: "failed", error: "workflow_disabled" });
+    expect(after.get(running!.id)).toMatchObject({ status: "running", error: null });
+  });
+
+  it("refuse tant qu'un service OAuth2 utilisé n'a pas de connexion active (422 service_not_connected), sans rien écrire", async () => {
+    const user = await signedInUser();
+    const payload: WorkflowInput = {
+      name: "OAuth", trigger: { service: "oauth", type: "tick", config: {} },
+      steps: [echo("node_1", "x"), act("node_2")],
+      condition: { key: "check", ref: "node_1.text", operator: "exists", then: [act("node_3")], else: [] },
+    };
+    const { id } = (await create(user.headers, payload)).json();
+
+    const response = await enable(user.headers, id);
+    expect(response.statusCode).toBe(422);
+    // Un seul détail par service, sur le premier nœud qui l'utilise ; le service de test (clé globale) n'en a pas.
+    expect(response.json()).toMatchObject({ error: "service_not_connected", details: [{ path: "trigger.service" }] });
+    expect(response.json().details).toHaveLength(1);
+    expect(await statesOf(id)).toHaveLength(0);
+    expect(await enabledOf(id)).toBe(false);
+
+    // Une connexion révoquée ne compte pas ; la connexion d'un autre utilisateur non plus.
+    const other = await signedInUser();
+    await db.insert(serviceConnections).values([
+      { userId: user.id, service: "oauth", accessToken: "x", scopes: [], status: "revoked" },
+      { userId: other.id, service: "oauth", accessToken: "x", scopes: [] },
+    ]);
+    expect((await enable(user.headers, id)).json().error).toBe("service_not_connected");
+
+    await db.update(serviceConnections).set({ status: "active" }).where(eq(serviceConnections.userId, user.id));
+    expect((await enable(user.headers, id)).statusCode).toBe(200);
+  });
+
+  it("refuse un déclencheur webhook, pas encore activable (422 trigger_not_supported), sans rien écrire", async () => {
+    const { headers } = await signedInUser();
+    const { id } = (await create(headers, { ...sample, trigger: { service: "hook", type: "push", config: {} },
+      steps: [echo("node_1", "x")], condition: undefined })).json();
+    const response = await enable(headers, id);
+    expect(response.statusCode).toBe(422);
+    expect(response.json().error).toBe("trigger_not_supported");
+    expect(await statesOf(id)).toHaveLength(0);
+    expect(await enabledOf(id)).toBe(false);
+  });
+
+  it("revalide : un workflow qui ne correspond plus au catalogue est refusé (422 workflow_invalid)", async () => {
+    const { headers } = await signedInUser();
+    const { id } = (await create(headers)).json();
+    // Comme si le paramètre `text` d'echo avait été renommé après l'enregistrement.
+    await db.update(workflowNodes).set({ config: { message: "x" } })
+      .where(and(eq(workflowNodes.workflowId, id), eq(workflowNodes.type, "echo")));
+    const response = await enable(headers, id);
+    expect(response.statusCode).toBe(422);
+    expect(response.json().error).toBe("workflow_invalid");
+    expect(await enabledOf(id)).toBe(false);
+  });
+
+  it("le workflow d'un autre utilisateur est introuvable (404) et reste dans son état", async () => {
+    const owner = await signedInUser();
+    const intruder = await signedInUser();
+    const { id } = (await create(owner.headers)).json();
+    expect((await enable(intruder.headers, id)).statusCode).toBe(404);
+    expect(await enabledOf(id)).toBe(false);
+
+    await enable(owner.headers, id);
+    expect((await disable(intruder.headers, id)).statusCode).toBe(404);
+    expect(await enabledOf(id)).toBe(true);
   });
 });
