@@ -1,13 +1,18 @@
 // Point d'entrée du processus worker.
 import { pool } from "../db/client.js";
+import { serviceChecks } from "../engine/authorize.js";
+import { connectionCredentials } from "../engine/credentials.js";
 import { createJobHandler } from "../engine/run.js";
+import { createDiscordChannelCheck } from "../services/discord-channels.js";
 import { services } from "../services/registry.js";
 import { requireIntEnv } from "../shared/env.js";
+import { tokenCipherFromEnv } from "../shared/token-cipher.js";
 import { describeError } from "./errors.js";
 import { failInterruptedJobs, purgeOldEvents, runJobLanes } from "./jobs.js";
 import { runLoop } from "./loop.js";
 import { every } from "./periodic.js";
 import { createPoller } from "./polling.js";
+import { purgeExpiredTokens } from "./purge.js";
 
 const intervalMs = requireIntEnv("WORKER_INTERVAL_MS");
 // Nombre de jobs exécutés en parallèle par ce worker. Doit rester sous la taille du pool de connexions (10).
@@ -34,12 +39,14 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 // Moteur et polling sur le registre réel des services.
-// À brancher avec #128 : `authorize`, la vérification « ce salon Discord appartient à l'utilisateur » à l'exécution.
-// Sans elle, un utilisateur pourrait viser le salon d'un autre serveur où le bot est présent : à faire avant
-// toute ouverture à d'autres utilisateurs que l'équipe (doc/schema-db.md, section 6).
-const executeJob = createJobHandler({ registry: services });
+// Jetons OAuth des utilisateurs, déchiffrés au moment de l'appel (même clé que l'api, TOKEN_ENCRYPTION_KEY).
+const credentialsFor = connectionCredentials(tokenCipherFromEnv());
+// Avant chaque appel : le salon Discord doit être sur le serveur de l'utilisateur (#128, doc/schema-db.md, section 6).
+const authorize = serviceChecks(createDiscordChannelCheck());
+const executeJob = createJobHandler({ registry: services, credentialsFor, authorize });
 const poller = createPoller({
-  registry: services, defaultIntervalMs: DEFAULT_POLL_INTERVAL_MS, batchSize: concurrency, signal: stop.signal,
+  registry: services, credentialsFor, authorize, defaultIntervalMs: DEFAULT_POLL_INTERVAL_MS, batchSize: concurrency,
+  signal: stop.signal,
 });
 
 const markInterruptedJobs = every(MINUTE, async () => {
@@ -49,6 +56,11 @@ const markInterruptedJobs = every(MINUTE, async () => {
 const purgeEvents = every(24 * 60 * MINUTE, async () => {
   const count = await purgeOldEvents(EVENT_RETENTION_DAYS);
   if (count > 0) console.log(`worker : ${count} occurrence(s) de plus de ${EVENT_RETENTION_DAYS} jours supprimée(s)`);
+});
+const purgeTokens = every(60 * MINUTE, async () => {
+  const counts = await purgeExpiredTokens();
+  const purged = Object.entries(counts).filter(([, count]) => count > 0).map(([table, count]) => `${table} ${count}`);
+  if (purged.length > 0) console.log(`worker : jetons expirés supprimés (${purged.join(", ")})`);
 });
 
 // Trois boucles indépendantes : un job lent ne retarde ni le polling ni l'entretien.
@@ -65,6 +77,7 @@ await Promise.all([
     try {
       await markInterruptedJobs();
       await purgeEvents();
+      await purgeTokens();
     } catch (error) {
       console.error(`worker : erreur d'entretien, nouvel essai — ${describeError(error)}`);
     }
