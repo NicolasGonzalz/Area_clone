@@ -15,7 +15,6 @@ lib/
 ├── theme.dart                couleurs, arrondis et polices du web (tokens.css), thème clair et sombre
 ├── data/
 │   ├── api.dart              appels au serveur (contrat apps/server/openapi.yaml), jeton en Bearer
-│   ├── fake_api.dart         faux serveur en mémoire (démo et tests)
 │   ├── models.dart           une classe par schéma du contrat
 │   ├── session_store.dart    jeton dans le stockage sécurisé (Keystore), adresse du serveur dans les préférences
 │   ├── server_check.dart     vérification de l'adresse du serveur (GET /health)
@@ -48,9 +47,9 @@ mettre à jour `AreaColors` dans `lib/theme.dart`.
 |---|---|---|
 | Connexion (email + mot de passe) | `POST /auth/token`, `GET /me` | Disponible, testé de bout en bout |
 | Inscription, avec acceptation des conditions | `POST /auth/register` | Disponible, testé de bout en bout |
-| Workflows, avec activer / désactiver | `GET /workflows`, `POST /workflows/{id}/enable` et `/disable` | Pas encore implémenté |
+| Workflows, avec activer / désactiver | `GET /workflows`, `POST /workflows/{id}/enable` et `/disable` | Disponible |
 | Exécutions d'un workflow, puis détail étape par étape | `GET /workflows/{id}/runs`, `GET /runs/{id}` | Pas encore implémenté |
-| Services : catalogue, état, déconnexion | `GET /about.json`, `GET /connections`, `DELETE /connections/{service}` | Catalogue vide, connexions pas encore implémentées |
+| Services : catalogue, état, déconnexion | `GET /about.json`, `GET /connections`, `DELETE /connections/{service}` | Catalogue disponible (Météo, Discord), connexions pas encore implémentées |
 | Compte : email, serveur, langue, pages légales, déconnexion | `GET /me`, `POST /auth/logout` | Disponible |
 
 Pas encore faits :
@@ -70,11 +69,20 @@ Prérequis : Flutter (stable) et le SDK Android.
 ```sh
 cd apps/mobile
 flutter pub get
-flutter test                                # tests
-flutter run                                 # avec le vrai serveur
-flutter run --dart-define=FAKE_API=true     # avec le faux serveur (mot de passe : motdepasse-demo)
-flutter build apk --debug                   # APK : build/app/outputs/flutter-apk/app-debug.apk
+flutter test                  # tests (faux serveur en mémoire : test/fake_api.dart)
+flutter run                   # lance l'app sur l'émulateur ou le téléphone branché
+flutter build apk --release   # APK : build/app/outputs/flutter-apk/app-release.apk
 ```
+
+### APK avec Docker Compose (sans installer Flutter)
+
+```sh
+docker compose up --build -d      # à la racine du repo
+```
+
+Le service `mobile` construit l'APK de release (image `apps/mobile/Dockerfile` : JDK 17, Flutter 3.47.2, SDK
+Android), le dépose dans le volume `apk`, puis s'arrête. Le web le sert sur **http://localhost:8081/client.apk**.
+Le premier build prend plusieurs minutes (téléchargement du SDK Flutter et des outils Android).
 
 Depuis l'émulateur, l'adresse par défaut `http://10.0.2.2:8080` pointe vers le serveur de la machine hôte
 (`docker compose up` à la racine du repo).
