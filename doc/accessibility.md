@@ -7,7 +7,7 @@ quel outil, sur quels écrans, ce qui a été corrigé et ce qui reste.
 
 Audit du 11/12/2026, sur le front branché au vrai serveur pour la connexion, l'inscription, `/me`, le catalogue et
 les workflows (liste, création, modification, suppression), et sur la fausse API de développement pour les
-routes que le serveur n'a pas encore (activation, services connectés).
+routes que le serveur n'avait pas encore (activation, services connectés).
 
 ### Méthode
 

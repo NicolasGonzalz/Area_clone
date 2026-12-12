@@ -85,7 +85,9 @@
       "invalid_origin": "The request was refused for security reasons. Reload the page and try again.",
       "workflow_invalid": "The AREA has errors. Fix the listed issues and try again.",
       "workflow_enabled": "This AREA is active: turn it off in My AREA before editing or deleting it.",
-      "trigger_changed": "The trigger of an existing AREA cannot change: create a new AREA."
+      "trigger_changed": "The trigger of an existing AREA cannot change: create a new AREA.",
+      "service_not_connected": "First connect the services used by this AREA, in Services.",
+      "trigger_not_supported": "This trigger cannot be turned on yet."
     }
   },
   "notFound": {
@@ -138,6 +140,7 @@
     },
     "paused": "Paused",
     "toggle": "Enable “{{name}}”",
+    "toggleError": "Could not change the state of “{{name}}”: {{message}}",
     "edit": "Edit",
     "editNamed": "Edit “{{name}}”"
   },
