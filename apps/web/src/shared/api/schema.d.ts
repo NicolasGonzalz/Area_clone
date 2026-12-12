@@ -151,11 +151,11 @@ export interface paths {
          *     selon `client`, jamais par l'appelant. Adresse à déclarer chez le fournisseur :
          *     `<adresse du web>/api/auth/oidc/{provider}/callback`.
          *
-         *     **État au 12/12/2026** : web uniquement ; `client=mobile` répond 400 (à venir avec #89).
          *     404 si le fournisseur n'est pas configuré sur le serveur.
          *
          *     - web : pose un cookie temporaire qui lie le login à ce navigateur ; un retour sans lui est refusé.
-         *     - mobile : `code_challenge` est obligatoire (PKCE entre l'application et le serveur).
+         *       `code_challenge` et `client_state` y sont refusés (400).
+         *     - mobile : `code_challenge` est obligatoire (PKCE entre l'application et le serveur), sinon 400.
          */
         get: operations["startOidcLogin"];
         put?: never;
@@ -204,8 +204,10 @@ export interface paths {
         put?: never;
         /**
          * Échanger le code reçu par le mobile contre une session
-         * @description Mobile uniquement. Le code est à usage unique, expire vite, et n'est accepté qu'avec le
-         *     `code_verifier` dont le `code_challenge` a été envoyé à `/auth/oidc/{provider}/authorize`.
+         * @description Mobile uniquement. Le code est à usage unique, expire au bout de 60 secondes, et n'est accepté
+         *     qu'avec le `code_verifier` dont le `code_challenge` a été envoyé à `/auth/oidc/{provider}/authorize`.
+         *     Un essai avec un mauvais `code_verifier` consomme le code. Code inconnu, expiré, déjà utilisé ou
+         *     mauvais `code_verifier` : 422 `invalid_code`, sans distinction.
          */
         post: operations["exchangeOidcCode"];
         delete?: never;
@@ -380,9 +382,14 @@ export interface paths {
          * @description Crée la surveillance du déclencheur (curseur de polling ou webhook chez le service). Le premier poll
          *     sert de point de départ : activer ne rejoue pas l'historique du service. Un workflow déjà activé
          *     est renvoyé tel quel. Si la surveillance ne peut pas être créée, le workflow reste désactivé. Refusé (422) :
-         *     - `workflow_invalid` : le workflow ne correspond plus au catalogue (détail dans `details`) ;
+         *     - `workflow_invalid` : le workflow ne correspond plus au catalogue, ou un salon Discord n'est pas sur le
+         *       serveur connecté par l'utilisateur (détail dans `details`, un élément par nœud) ;
          *     - `service_not_connected` : un service OAuth2 utilisé n'est pas connecté (un élément de `details` par service) ;
-         *     - `trigger_not_supported` : déclencheur en webhook, pas encore activable.
+         *     - `trigger_not_supported` : déclencheur en webhook sur un serveur sans adresse publique (`PUBLIC_API_URL`) ;
+         *     - `workflow_changed` : le workflow a été modifié pendant l'activation, à relancer.
+         *     502 : `webhook_failed` (le service refuse de créer le webhook, ex. dépôt GitHub introuvable ou droits
+         *     insuffisants, détail dans `details`) ou `service_unavailable` (Discord ne répond pas à la vérification des
+         *     salons, ou le bot n'est pas configuré sur le serveur).
          */
         post: operations["enableWorkflow"];
         delete?: never;
@@ -422,7 +429,9 @@ export interface paths {
         };
         /**
          * Historique des exécutions d'un workflow
-         * @description Du plus récent au plus ancien. Pour la page suivante, passer `before` = `started_at` du dernier run reçu.
+         * @description Du plus récent au plus ancien, 20 par défaut. Pour la page suivante, passer `before` = `started_at`
+         *     du dernier run reçu, tel quel : les dates sont données à la microseconde, pour ne pas sauter deux runs
+         *     démarrés dans la même milliseconde.
          */
         get: operations["listRuns"];
         put?: never;
@@ -461,8 +470,11 @@ export interface paths {
         put?: never;
         /**
          * Événement envoyé par GitHub
-         * @description Appelé par GitHub, pas par les clients. La signature est vérifiée avec le secret du webhook ;
-         *     un événement déjà reçu est ignoré (dédup) mais répond quand même 204.
+         * @description Appelé par GitHub, pas par les clients. La signature (HMAC-SHA256 du corps brut) est vérifiée avec le
+         *     secret propre à ce nœud, avant toute écriture : 401 `invalid_signature` sinon (400 si l'en-tête manque).
+         *     404 si le nœud n'a pas
+         *     de webhook ou si son workflow est désactivé. Un événement déjà reçu (dédup), le ping de création ou
+         *     un événement qui ne concerne pas le déclencheur répondent quand même 204. Corps limité à 5 Mo.
          */
         post: operations["receiveGithubWebhook"];
         delete?: never;
@@ -1158,6 +1170,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -1286,6 +1299,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
@@ -1311,6 +1325,7 @@ export interface operations {
                     "application/json": components["schemas"]["WorkflowSummary"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
@@ -1337,6 +1352,7 @@ export interface operations {
                     "application/json": components["schemas"]["WorkflowSummary"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -1389,6 +1405,7 @@ export interface operations {
                     "application/json": components["schemas"]["RunDetail"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -1417,6 +1434,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
