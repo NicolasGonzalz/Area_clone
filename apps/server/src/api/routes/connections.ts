@@ -10,6 +10,10 @@ import type { AppConfig } from "../app.js";
 import { sessionOf } from "../authenticate.js";
 import { operationSchema } from "../contract.js";
 import { ApiError } from "../errors.js";
+import { webhookSetup } from "../webhook-setup.js";
+import { connectionCredentials } from "../../engine/credentials.js";
+import type { Credentials, Service } from "../../services/types.js";
+import { unsubscribeAll } from "../../triggers/subscribe.js";
 
 type ServiceParams = { service: string };
 type CallbackQuery = { state: string; code?: string; error?: string };
@@ -35,10 +39,30 @@ export function registerConnectionRoutes(app: FastifyInstance, config: AppConfig
   app.delete<{ Params: ServiceParams }>("/connections/:service", { schema: operationSchema("deleteConnection") },
     async (request, reply) => {
       const { userId } = sessionOf(request);
-      const deleted = await db.transaction((tx) => deleteConnection(tx, userId, request.params.service));
-      if (!deleted) throw new ApiError(404, "not_found", "Ce service n'est pas connecté");
+      // Le jeton est lu avant d'être supprimé : il sert ensuite à retirer les webhooks chez le service.
+      const service = config.services.find((candidate) => candidate.id === request.params.service);
+      const credentials = service ? await readCredentials(config, userId, service) : null;
+      const removed = await db.transaction((tx) => deleteConnection(tx, userId, request.params.service));
+      if (!removed) throw new ApiError(404, "not_found", "Ce service n'est pas connecté");
+      if (removed.length > 0) {
+        // Le jeton gardé ne sert qu'aux webhooks de CE service ; ceux des autres services (ex. un déclencheur GitHub
+        // d'un workflow qui poste sur Discord) gardent chacun le jeton de leur propre connexion.
+        const setup = webhookSetup(config);
+        const credentialsFor: typeof setup.credentialsFor = (owner, target) =>
+          target.id === service?.id ? Promise.resolve(credentials) : setup.credentialsFor(owner, target);
+        await unsubscribeAll({ ...setup, credentialsFor }, userId, removed, (message) => request.log.warn(message));
+      }
       return reply.code(204).send();
     });
+}
+
+/** Le jeton déchiffré de l'utilisateur pour ce service, ou null (pas connecté, ou illisible). */
+async function readCredentials(config: AppConfig, userId: string, service: Service): Promise<Credentials> {
+  try {
+    return await (config.credentialsFor ?? connectionCredentials(config.tokenCipher))(userId, service);
+  } catch {
+    return null; // illisible : la connexion est supprimée quand même, le webhook restera chez le service
+  }
 }
 
 /** Route publique : à enregistrer hors du bloc protégé. */
