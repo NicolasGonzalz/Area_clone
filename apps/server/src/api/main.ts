@@ -4,6 +4,7 @@ import { createSmtpMailer } from "../mail/mailer.js";
 import { services } from "../services/registry.js";
 import { providersFromEnv } from "../connections/providers.js";
 import { tokenCipherFromEnv } from "../shared/token-cipher.js";
+import { googleFromEnv } from "../auth/oidc.js";
 import { buildApp } from "./app.js";
 
 const port = requireIntEnv("API_PORT");
@@ -13,6 +14,7 @@ const app = await buildApp({
   services,
   oauthProviders: providersFromEnv(),
   tokenCipher: tokenCipherFromEnv(),
+  google: googleFromEnv(),
 });
 
 // Arrêt propre

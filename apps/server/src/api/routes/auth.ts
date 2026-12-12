@@ -17,7 +17,7 @@ import { ApiError } from "../errors.js";
 type Credentials = { email: string; password: string };
 type VerifyEmail = { token: string };
 
-const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
+export const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
 
 // « Marin@Mail.fr » et « marin@mail.fr » sont le même compte.
 function normalizeEmail(email: string): string {

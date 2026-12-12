@@ -18,12 +18,12 @@ const noFetchExpected: typeof fetch = async () => {
 };
 
 /**
- * Par défaut : aucun mail attendu, le vrai registre des services, aucun fournisseur OAuth2, une clé de chiffrement
- * neuve et aucun appel réseau. Un test remplace ce dont il a besoin.
+ * Par défaut : aucun mail attendu, le vrai registre des services, aucun fournisseur OAuth2 ni login Google, une clé
+ * de chiffrement neuve et aucun appel réseau. Un test remplace ce dont il a besoin.
  */
 export function buildTestApp(overrides: Partial<AppConfig> = {}): Promise<FastifyInstance> {
   return buildApp({
-    mailer: noMailExpected, webUrl: TEST_WEB_URL, services, oauthProviders: [],
+    mailer: noMailExpected, webUrl: TEST_WEB_URL, services, oauthProviders: [], google: null,
     tokenCipher: createTokenCipher({ id: "test", key: randomBytes(32) }), fetch: noFetchExpected, ...overrides,
   });
 }
