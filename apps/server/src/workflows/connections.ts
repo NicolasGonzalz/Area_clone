@@ -18,8 +18,10 @@ export async function missingConnections(executor: Executor, userId: string, inp
     ...(condition?.else ?? []).map((step, index) => ({ path: `condition.else[${index}].service`, service: step.service })),
   ];
 
+  // FOR SHARE : une déconnexion lancée au même moment attend la fin de l'activation, puis désactive ce workflow
+  // (connections/store.ts). Sans ce verrou, il resterait activé sans connexion.
   const connected = new Set((await executor.select({ service: serviceConnections.service }).from(serviceConnections)
-    .where(and(eq(serviceConnections.userId, userId), eq(serviceConnections.status, "active"))))
+    .where(and(eq(serviceConnections.userId, userId), eq(serviceConnections.status, "active"))).for("share"))
     .map((connection) => connection.service));
 
   const issues: ValidationIssue[] = [];

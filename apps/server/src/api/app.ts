@@ -11,6 +11,7 @@ import { registerHealthRoutes } from "./routes/health.js";
 import { registerCatalogRoutes } from "./routes/catalog.js";
 import { registerAuthRoutes, registerSessionRoutes } from "./routes/auth.js";
 import { registerWorkflowRoutes } from "./routes/workflows.js";
+import { registerConnectionRoutes } from "./routes/connections.js";
 
 export type AppConfig = {
   mailer: Mailer;
@@ -36,6 +37,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
     authenticated.addHook("onRequest", createAuthenticate(config.webUrl));
     registerSessionRoutes(authenticated);
     registerWorkflowRoutes(authenticated, config.services);
+    registerConnectionRoutes(authenticated);
   });
   return app;
 }
