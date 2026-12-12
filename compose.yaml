@@ -87,9 +87,19 @@ services:
     build: ./apps/web
     ports:
       - "8081:80"
+    volumes:
+      - apk:/usr/share/nginx/html/apk:ro   # APK déposé par le service mobile, servi sur /client.apk
     restart: unless-stopped
     depends_on:
       - api
 
+  # Construit l'APK Android et le dépose dans le volume apk, puis s'arrête.
+  # Téléchargement : http://localhost:8081/client.apk (le premier build prend plusieurs minutes).
+  mobile:
+    build: ./apps/mobile
+    volumes:
+      - apk:/apk
+
 volumes:
   postgres-data:
+  apk:
