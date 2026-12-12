@@ -254,6 +254,7 @@ export interface paths {
          * Démarrer la connexion OAuth2 d'un service
          * @description Renvoie l'URL du service vers laquelle rediriger l'utilisateur. Web uniquement pour l'instant.
          *     Pose un cookie temporaire qui lie la demande à ce navigateur ; un retour sans lui est refusé.
+         *     404 si le service ne se connecte pas par OAuth2, ou si ses identifiants ne sont pas configurés sur le serveur.
          */
         get: operations["startConnection"];
         put?: never;
@@ -273,7 +274,13 @@ export interface paths {
         };
         /**
          * Retour du service après autorisation
-         * @description Appelé par le navigateur au retour du service. Stocke les jetons chiffrés puis redirige vers le client.
+         * @description Appelé par le navigateur au retour du service, jamais par les clients. Adresse à déclarer chez le
+         *     fournisseur : `<adresse du web>/api/connections/{service}/callback`. Vérifie le `state` (usage unique,
+         *     10 minutes) et le cookie temporaire posé par `/authorize`, échange le code, stocke les jetons chiffrés,
+         *     puis redirige vers la page `/services` du web :
+         *     - succès : `/services?connected=<service>` ;
+         *     - échec : `/services?service=<service>&connection_error=<code>`, avec `access_denied`, `invalid_state`,
+         *       `exchange_failed` ou `provider_unreachable` (`unknown_service` sans `service`). Rien n'est enregistré.
          */
         get: operations["finishConnection"];
         put?: never;
@@ -750,7 +757,10 @@ export interface components {
         /** @description Identifiant du service, tel que listé par /about.json. */
         Service: string;
         OidcProvider: "google";
+        /** @description Absent quand l'utilisateur a refusé chez le fournisseur (voir `error`). */
         OAuthCode: string;
+        /** @description Envoyé par le fournisseur à la place de `code`, par exemple `access_denied` (bouton « Annuler »). */
+        OAuthError: string;
         OAuthState: string;
     };
     requestBodies: never;
@@ -974,8 +984,11 @@ export interface operations {
     finishOidcLogin: {
         parameters: {
             query: {
-                code: components["parameters"]["OAuthCode"];
+                /** @description Absent quand l'utilisateur a refusé chez le fournisseur (voir `error`). */
+                code?: components["parameters"]["OAuthCode"];
                 state: components["parameters"]["OAuthState"];
+                /** @description Envoyé par le fournisseur à la place de `code`, par exemple `access_denied` (bouton « Annuler »). */
+                error?: components["parameters"]["OAuthError"];
             };
             header?: never;
             path: {
@@ -1095,8 +1108,11 @@ export interface operations {
     finishConnection: {
         parameters: {
             query: {
-                code: components["parameters"]["OAuthCode"];
+                /** @description Absent quand l'utilisateur a refusé chez le fournisseur (voir `error`). */
+                code?: components["parameters"]["OAuthCode"];
                 state: components["parameters"]["OAuthState"];
+                /** @description Envoyé par le fournisseur à la place de `code`, par exemple `access_denied` (bouton « Annuler »). */
+                error?: components["parameters"]["OAuthError"];
             };
             header?: never;
             path: {
@@ -1107,7 +1123,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Redirection vers le client. */
+            /** @description Redirection vers la page `/services` du web (succès ou `connection_error`). */
             302: {
                 headers: {
                     [name: string]: unknown;

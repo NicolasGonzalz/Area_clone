@@ -1,7 +1,9 @@
 // L'api des tests : même app que la prod, avec un mailer de test au lieu du SMTP.
+import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { buildApp, type AppConfig } from "../../src/api/app.js";
 import { services } from "../../src/services/registry.js";
+import { createTokenCipher } from "../../src/shared/token-cipher.js";
 
 export const TEST_WEB_URL = "http://localhost:8081";
 
@@ -10,7 +12,18 @@ const noMailExpected: AppConfig["mailer"] = async () => {
   throw new Error("Aucun mail attendu dans ce test");
 };
 
-/** Par défaut : aucun mail attendu, et le vrai registre des services. Un test remplace ce dont il a besoin. */
+// Par défaut, un appel à un fournisseur OAuth2 fait échouer le test : jamais de réseau dans les tests.
+const noFetchExpected: typeof fetch = async () => {
+  throw new Error("Aucun appel réseau attendu dans ce test");
+};
+
+/**
+ * Par défaut : aucun mail attendu, le vrai registre des services, aucun fournisseur OAuth2, une clé de chiffrement
+ * neuve et aucun appel réseau. Un test remplace ce dont il a besoin.
+ */
 export function buildTestApp(overrides: Partial<AppConfig> = {}): Promise<FastifyInstance> {
-  return buildApp({ mailer: noMailExpected, webUrl: TEST_WEB_URL, services, ...overrides });
+  return buildApp({
+    mailer: noMailExpected, webUrl: TEST_WEB_URL, services, oauthProviders: [],
+    tokenCipher: createTokenCipher({ id: "test", key: randomBytes(32) }), fetch: noFetchExpected, ...overrides,
+  });
 }
