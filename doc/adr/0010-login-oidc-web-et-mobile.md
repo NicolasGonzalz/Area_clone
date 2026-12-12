@@ -1,7 +1,7 @@
 # ADR-0010 : Login OIDC : retour choisi par le serveur, liaison au navigateur (web), PKCE et code d'échange (mobile)
 
 - **Date** : 07/12/2026
-- **Statut** : Acceptée. Schéma et contrat faits (#112) ; routes à coder (#21, #89).
+- **Statut** : Acceptée, implémentée : web (#21) et mobile (#89, 12/12/2026).
 - **Décidé par** : Marin, après relecture du groupe (Nicolas pour le mobile)
 
 ## Pourquoi un ADR
@@ -38,3 +38,14 @@ dans une URL.
 ## Preuves
 `apps/server/test/db.test.ts` : la base refuse un login web sans liaison au navigateur, un login mobile sans
 `code_challenge`, et un code d'échange réutilisé.
+
+## Révision du 12/12/2026 : mobile (#89)
+- **Code d'échange** : 60 secondes, usage unique. Il est supprimé avant la comparaison du `code_verifier` : un essai raté le brûle, on ne peut pas en tester plusieurs sur le même code.
+- **Une seule réponse d'échec** : code inconnu, expiré, déjà utilisé ou mauvais `code_verifier` donnent le même 422 `invalid_code`, pour ne rien laisser deviner.
+- **Erreurs renvoyées à l'application** : une demande mobile expirée ou annulée revient vers `area://auth/callback?error=…&state=…`, pas vers le site. Une demande inconnue revient vers le site, puisqu'on ne sait pas quel client l'a lancée.
+- **Limite connue (RFC 8252, 8.6)** : n'importe quelle application Android peut déclarer le schéma `area://`. Le PKCE
+  lie le code à l'application qui a lancé le login, pas à NOTRE application : une application malveillante installée
+  sur le téléphone pourrait lancer son propre login, et si l'utilisateur choisit son compte Google sur la page
+  ouverte, recevoir le code et ouvrir une session à son nom. La parade est un lien `https` vérifié (Android App Links)
+  à la place de `area://`, à faire avec le mobile avant toute publication sur un store.
+- **Preuves** : `apps/server/test/oidc.test.ts`, bloc « mobile (#89) ».
