@@ -148,7 +148,11 @@ export interface paths {
          * Démarrer une connexion OIDC
          * @description Renvoie l'URL du fournisseur vers laquelle envoyer l'utilisateur (le web redirige la page,
          *     le mobile l'ouvre dans un Custom Tab). L'adresse de retour finale est choisie par le serveur
-         *     selon `client`, jamais par l'appelant.
+         *     selon `client`, jamais par l'appelant. Adresse à déclarer chez le fournisseur :
+         *     `<adresse du web>/api/auth/oidc/{provider}/callback`.
+         *
+         *     **État au 12/12/2026** : web uniquement ; `client=mobile` répond 400 (à venir avec #89).
+         *     404 si le fournisseur n'est pas configuré sur le serveur.
          *
          *     - web : pose un cookie temporaire qui lie le login à ce navigateur ; un retour sans lui est refusé.
          *     - mobile : `code_challenge` est obligatoire (PKCE entre l'application et le serveur).
@@ -177,7 +181,8 @@ export interface paths {
          *       Le jeton de session n'apparaît jamais dans une URL : le code s'échange via `/auth/oidc/exchange`.
          *
          *     Codes d'erreur possibles : `access_denied`, `invalid_state`, `terms_not_accepted`, `email_taken`
-         *     (un compte local existe déjà avec cet email : pas de liaison automatique).
+         *     (un compte local existe déjà avec cet email : pas de liaison automatique), `exchange_failed`
+         *     (code ou `id_token` refusé) et `provider_unreachable`.
          */
         get: operations["finishOidcLogin"];
         put?: never;
@@ -979,6 +984,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     finishOidcLogin: {
