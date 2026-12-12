@@ -12,7 +12,8 @@
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { triggerStates, workflowNodes, workflows } from "../db/schema.js";
-import { defaultCredentials, type EngineOptions } from "../engine/run.js";
+import { noUserCredentials } from "../engine/credentials.js";
+import type { EngineOptions } from "../engine/run.js";
 import { callService } from "../services/call.js";
 import type { PollingAction, Service } from "../services/types.js";
 import { recordOccurrence } from "../triggers/occurrences.js";
@@ -36,6 +37,16 @@ export type PollerOptions = Pick<EngineOptions, "registry" | "credentialsFor" | 
 const BROKEN_NODE_RETRY_MS = 60 * 60_000;
 
 /**
+ * Refus qui ne se corrigent pas d'eux-mêmes (salon d'un autre serveur, connexion absente ou illisible) : réessayés
+ * toutes les 10 minutes au lieu de chaque intervalle, pour ne pas appeler le service ni remplir les logs pour rien.
+ * L'utilisateur qui corrige (reconnexion) attend au plus ce délai.
+ */
+const REFUSED_NODE_RETRY_MS = 10 * 60_000;
+const LASTING_REFUSALS = new Set([
+  "discord_channel_not_owned", "discord_not_connected", "credentials_unreadable", "credentials_not_configured",
+]);
+
+/**
  * `cursorText` : le curseur tel qu'écrit en base (texte JSON). Drizzle relit une valeur jsonb texte comme du JSON
  * une seconde fois : le curseur Discord "1579927550434480233" reviendrait en nombre arrondi (…480000). Le curseur
  * est donc lu en texte et décodé ici, et la comparaison « curseur inchangé » se fait sur ce texte exact.
@@ -52,7 +63,7 @@ type DueNode = {
 
 export function createPoller(options: PollerOptions) {
   const {
-    registry, credentialsFor = defaultCredentials, authorize, timeoutMs,
+    registry, credentialsFor = noUserCredentials, authorize, timeoutMs,
     defaultIntervalMs, leaseMs = 2 * 60_000, batchSize = 4, log = (message) => console.error(message), signal,
   } = options;
 
@@ -123,7 +134,8 @@ export function createPoller(options: PollerOptions) {
       if (result.cursor === null || result.cursor === undefined) throw new JobError("invalid_cursor");
     } catch (error) {
       if (!signal?.aborted) log(`polling : nœud ${node.nodeId} (${service.id}/${action.type}) en échec — ${describeError(error)}`);
-      await reschedule(node, interval);
+      const lasting = error instanceof JobError && LASTING_REFUSALS.has(error.code);
+      await reschedule(node, lasting ? Math.max(interval, REFUSED_NODE_RETRY_MS) : interval);
       return;
     }
 
