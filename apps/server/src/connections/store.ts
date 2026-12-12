@@ -2,6 +2,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Executor } from "../db/executor.js";
 import { serviceConnections, workflowNodes, workflows } from "../db/schema.js";
+import type { RemovedSubscription } from "../triggers/webhooks.js";
 import { deactivateWorkflow } from "../workflows/store.js";
 
 /** La forme `Connection` du contrat : jamais les jetons. */
@@ -21,15 +22,17 @@ export async function listConnections(executor: Executor, userId: string): Promi
 
 /**
  * Supprime la connexion, puis désactive les workflows activés de cet utilisateur qui utilisent ce service.
- * Faux si ce service n'était pas connecté. À appeler dans une transaction.
+ * Renvoie les abonnements webhook retirés (à supprimer ensuite chez le service), ou null si ce service n'était
+ * pas connecté. À appeler dans une transaction.
  */
-export async function deleteConnection(executor: Executor, userId: string, service: string): Promise<boolean> {
+export async function deleteConnection(executor: Executor, userId: string, service: string):
+  Promise<RemovedSubscription[] | null> {
   // Supprimer en premier : si une activation lit cette connexion au même moment (FOR SHARE, voir
   // workflows/connections.ts), on attend qu'elle se termine, puis on voit son workflow activé juste en dessous.
   const deleted = await executor.delete(serviceConnections)
     .where(and(eq(serviceConnections.userId, userId), eq(serviceConnections.service, service)))
     .returning({ id: serviceConnections.id });
-  if (deleted.length === 0) return false;
+  if (deleted.length === 0) return null;
 
   const usingService = executor.select({ id: workflowNodes.workflowId }).from(workflowNodes)
     .where(eq(workflowNodes.service, service));
@@ -37,6 +40,7 @@ export async function deleteConnection(executor: Executor, userId: string, servi
     .where(and(eq(workflows.userId, userId), eq(workflows.enabled, true), inArray(workflows.id, usingService)))
     .orderBy(asc(workflows.id))
     .for("update");
-  for (const { id } of enabled) await deactivateWorkflow(executor, id);
-  return true;
+  const removed: RemovedSubscription[] = [];
+  for (const { id } of enabled) removed.push(...await deactivateWorkflow(executor, id));
+  return removed;
 }

@@ -17,6 +17,11 @@ const noFetchExpected: typeof fetch = async () => {
   throw new Error("Aucun appel réseau attendu dans ce test");
 };
 
+// Par défaut, une vérification de salon Discord fait échouer le test : elle appellerait Discord.
+const noDiscordCheckExpected: AppConfig["discordChannel"] = async () => {
+  throw new Error("Aucune vérification de salon Discord attendue dans ce test");
+};
+
 /**
  * Par défaut : aucun mail attendu, le vrai registre des services, aucun fournisseur OAuth2 ni login Google, une clé
  * de chiffrement neuve et aucun appel réseau. Un test remplace ce dont il a besoin.
@@ -24,6 +29,7 @@ const noFetchExpected: typeof fetch = async () => {
 export function buildTestApp(overrides: Partial<AppConfig> = {}): Promise<FastifyInstance> {
   return buildApp({
     mailer: noMailExpected, webUrl: TEST_WEB_URL, services, oauthProviders: [], google: null,
-    tokenCipher: createTokenCipher({ id: "test", key: randomBytes(32) }), fetch: noFetchExpected, ...overrides,
+    tokenCipher: createTokenCipher({ id: "test", key: randomBytes(32) }), fetch: noFetchExpected,
+    discordChannel: noDiscordCheckExpected, ...overrides,
   });
 }

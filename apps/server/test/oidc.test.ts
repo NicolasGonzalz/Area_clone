@@ -1,11 +1,12 @@
-// Login « Se connecter avec Google » sur le web (#21) : authorize puis callback, avec un faux Google.
+// Login « Se connecter avec Google » sur le web (#21) et le mobile (#89) : authorize, callback et échange du code,
+// avec un faux Google.
 // Aucun appel réseau : `fetch` est remplacé, et chaque test dit ce que « Google » répond.
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { eq, inArray } from "drizzle-orm";
 import { db, pool } from "../src/db/client.js";
-import { oauthStates, sessions, users } from "../src/db/schema.js";
+import { oauthStates, oidcExchangeCodes, sessions, users } from "../src/db/schema.js";
 import { hashToken } from "../src/auth/tokens.js";
 import { googleFromEnv } from "../src/auth/oidc.js";
 import { TERMS_VERSION } from "../src/auth/terms.js";
@@ -125,7 +126,7 @@ describe("authorize", () => {
     expect(row!.acceptedTerms).toBe(false);
   });
 
-  it("répond 404 sans configuration Google, 400 pour le mobile (pas encore) ou un autre fournisseur", async () => {
+  it("répond 404 sans configuration Google, 400 pour le mobile sans code_challenge ou un autre fournisseur", async () => {
     expect((await unconfigured.inject({ method: "GET", url: "/auth/oidc/google/authorize?client=web" })).statusCode).toBe(404);
     expect((await app.inject({ method: "GET", url: "/auth/oidc/google/authorize?client=mobile" })).statusCode).toBe(400);
     expect((await app.inject({ method: "GET", url: "/auth/oidc/github/authorize?client=web" })).statusCode).toBe(400);
@@ -282,5 +283,120 @@ describe("configuration", () => {
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
     expect(googleFromEnv()).toEqual({ clientId: "id", clientSecret: "secret" });
     vi.unstubAllEnvs();
+  });
+});
+
+describe("mobile (#89) : PKCE entre l'application et le serveur, puis code à usage unique", () => {
+  // Ce que fait l'application : un code_verifier gardé secret, et son empreinte envoyée à authorize.
+  const verifier = "verifier-de-l-application-0123456789-abcdefghij";
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+
+  async function authorizeMobile(extra = "") {
+    const response = await app.inject({
+      method: "GET", url: `/auth/oidc/google/authorize?client=mobile&accepted_terms=true&code_challenge=${challenge}${extra}`,
+    });
+    expect(response.statusCode).toBe(200);
+    const url = new URL(response.json().url);
+    currentNonce = url.searchParams.get("nonce")!;
+    return { response, state: url.searchParams.get("state")! };
+  }
+
+  /** Le retour vers l'application : ses paramètres, en vérifiant qu'il va bien vers area://auth/callback. */
+  function appRedirect(response: { statusCode: number; headers: Record<string, unknown> }) {
+    expect(response.statusCode).toBe(302);
+    const location = new URL(String(response.headers.location));
+    expect(`${location.protocol}//${location.host}${location.pathname}`).toBe("area://auth/callback");
+    return Object.fromEntries(location.searchParams);
+  }
+
+  const exchange = (payload: unknown) => app.inject({ method: "POST", url: "/auth/oidc/exchange", payload: payload as object });
+
+  it("authorize : enregistre le code_challenge et le state de l'application, sans cookie", async () => {
+    const { response, state } = await authorizeMobile("&client_state=etat-app");
+    expect(response.cookies).toEqual([]);
+    const [row] = await db.select().from(oauthStates).where(eq(oauthStates.stateHash, hashToken(state)));
+    expect(row).toMatchObject({ client: "mobile", clientCodeChallenge: challenge, clientState: "etat-app", browserBindingHash: null });
+  });
+
+  it("authorize : 400 si le mobile n'envoie pas de code_challenge, ou si le web en envoie un", async () => {
+    for (const query of ["client=mobile", "client=mobile&client_state=x", `client=web&code_challenge=${challenge}`, "client=web&client_state=x",
+      "client=mobile&code_challenge=trop-court"]) {
+      const response = await app.inject({ method: "GET", url: `/auth/oidc/google/authorize?${query}` });
+      expect(response.statusCode, query).toBe(400);
+      expect(response.json().error).toBe("invalid_request");
+    }
+  });
+
+  it("parcours complet : code dans l'URL de retour (jamais le jeton), puis session contre le bon code_verifier", async () => {
+    const { state } = await authorizeMobile("&client_state=etat-app");
+    const back = await callback({ code: "le-code", state }); // aucun cookie : c'est un Custom Tab
+    const params = appRedirect(back);
+    expect(params.state).toBe("etat-app");
+    expect(params.error).toBeUndefined();
+    expect(back.cookies.find((c) => c.name === "area_session")).toBeUndefined();
+    // Le code n'est pas un jeton de session, et seul son hash est en base.
+    const [stored] = await db.select().from(oidcExchangeCodes).where(eq(oidcExchangeCodes.codeHash, hashToken(params.code!)));
+    expect(stored!.codeChallenge).toBe(challenge);
+    expect(stored!.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(60_000);
+    expect(stored!.expiresAt.getTime() - Date.now()).toBeGreaterThan(55_000);
+    expect(await db.select().from(sessions).where(eq(sessions.tokenHash, hashToken(params.code!)))).toHaveLength(0);
+
+    const response = await exchange({ code: params.code, code_verifier: verifier });
+    expect(response.statusCode).toBe(200);
+    const { token, expires_at } = response.json();
+    expect(typeof token).toBe("string");
+    expect(new Date(expires_at).getTime()).toBeGreaterThan(Date.now());
+    const me = await app.inject({ method: "GET", url: "/me", headers: { authorization: `Bearer ${token}` } });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().email).toBe(identity.email.toLowerCase());
+
+    // Usage unique : le même code ne donne pas une seconde session.
+    const replay = await exchange({ code: params.code, code_verifier: verifier });
+    expect(replay.statusCode).toBe(422);
+    expect(replay.json().error).toBe("invalid_code");
+  });
+
+  it("un code intercepté ne sert à rien sans le code_verifier, et un essai raté le brûle", async () => {
+    const { state } = await authorizeMobile();
+    const { code } = appRedirect(await callback({ code: "le-code", state }));
+    const wrong = await exchange({ code, code_verifier: "un-autre-verifier-0123456789-abcdefghijklmnop" });
+    expect(wrong.statusCode).toBe(422);
+    expect(wrong.json().error).toBe("invalid_code");
+    expect((await exchange({ code, code_verifier: verifier })).statusCode).toBe(422);
+  });
+
+  it("refuse un code expiré ou inconnu", async () => {
+    const { state } = await authorizeMobile();
+    const { code } = appRedirect(await callback({ code: "le-code", state }));
+    await db.update(oidcExchangeCodes).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(oidcExchangeCodes.codeHash, hashToken(code!)));
+    expect((await exchange({ code, code_verifier: verifier })).statusCode).toBe(422);
+    expect((await exchange({ code: "inconnu", code_verifier: verifier })).statusCode).toBe(422);
+  });
+
+  it("refuse un corps hors contrat (400)", async () => {
+    for (const payload of [{ code: "x" }, { code: "x", code_verifier: "court" }, { code: "", code_verifier: verifier },
+      { code: "x", code_verifier: verifier, token: "en-trop" }]) {
+      expect((await exchange(payload)).statusCode, JSON.stringify(payload)).toBe(400);
+    }
+  });
+
+  it("les erreurs reviennent à l'application, avec son state : annulation, demande expirée, email pris", async () => {
+    const cancelled = await authorizeMobile("&client_state=s1");
+    expect(appRedirect(await callback({ error: "access_denied", state: cancelled.state }))).toEqual({ error: "access_denied", state: "s1" });
+
+    const expired = await authorizeMobile("&client_state=s2");
+    await db.update(oauthStates).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(oauthStates.stateHash, hashToken(expired.state)));
+    expect(appRedirect(await callback({ code: "le-code", state: expired.state }))).toEqual({ error: "invalid_state", state: "s2" });
+    expect(await db.select().from(oauthStates).where(eq(oauthStates.stateHash, hashToken(expired.state)))).toHaveLength(0);
+
+    await db.insert(users).values({ email: identity.email.toLowerCase(), passwordHash: "x", termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION });
+    const taken = await authorizeMobile();
+    expect(appRedirect(await callback({ code: "le-code", state: taken.state }))).toEqual({ error: "email_taken" });
+    expect(await db.select().from(oidcExchangeCodes).innerJoin(users, eq(users.id, oidcExchangeCodes.userId))
+      .where(eq(users.email, identity.email.toLowerCase()))).toHaveLength(0);
+  });
+
+  it("une demande inconnue renvoie vers le web : on ne sait pas quel client l'a lancée", async () => {
+    expect(outcomeOf(await callback({ code: "le-code", state: "inconnu" }))).toBe("invalid_state");
   });
 });

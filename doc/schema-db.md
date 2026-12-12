@@ -279,9 +279,16 @@ Code : `src/worker/polling.ts`.
 
 ### Webhook (GitHub)
 
-1. L'`api` vérifie la signature avec `webhook_subscriptions.secret`. Si elle est invalide : 401, rien n'est écrit.
-2. Même insertion qu'au polling (`trigger_events` puis `jobs`), dans une transaction : la fonction partagée `recordOccurrence` (`src/triggers/occurrences.ts`). Elle lit le workflow du job dans `workflow_nodes`, et retire le caractère NUL, que Postgres refuse.
-3. Réponse 2xx dans tous les cas, un doublon n'étant pas une erreur.
+Route `POST /webhooks/github/{nodeId}` (`src/api/routes/webhooks.ts`), dans le processus `api` :
+
+1. Le nœud doit avoir une ligne `webhook_subscriptions` de ce service, et son workflow être activé : sinon 404, rien n'est écrit (un envoi reçu après la désactivation est refusé).
+2. L'`api` vérifie la signature (HMAC-SHA256 du corps **brut**, en-tête `x-hub-signature-256`) avec le secret du nœud, déchiffré. Si elle est invalide : 401 `invalid_signature`, rien n'est écrit. Le corps est gardé en octets pour ce calcul : un JSON relu puis réécrit ne donnerait pas la même signature.
+3. Le service transforme l'événement en occurrence (`parseEvent`) : issue ouverte, push sur une branche (celle du nœud si elle est choisie). Le ping de création et les autres événements sont ignorés.
+4. Même insertion qu'au polling (`trigger_events` puis `jobs`), dans une transaction : la fonction partagée `recordOccurrence` (`src/triggers/occurrences.ts`). Elle lit le workflow du job dans `workflow_nodes`, et retire le caractère NUL, que Postgres refuse.
+5. Réponse 204 dans tous les cas (doublon, événement ignoré), un renvoi de GitHub n'étant pas une erreur.
+
+GitHub doit pouvoir joindre l'api : `PUBLIC_API_URL` est l'adresse publique (un tunnel en local). Sans elle, un
+workflow à déclencheur webhook ne s'active pas (422 `trigger_not_supported`).
 
 ### Exécution d'un job
 
@@ -291,7 +298,8 @@ Code : `src/worker/polling.ts`.
    - **Config revalidée** après résolution par le schéma du nœud (`invalid_config`), puis appel du service par `callService` (10 s, `service_timeout`). La sortie doit être un objet de valeurs simples (`invalid_output`).
    - **Condition** (`src/engine/condition.ts`) : `exists` = valeur présente et non vide ; `equals` = texte exact, ou égalité numérique si la valeur lue est un nombre ; `contains` = sans tenir compte des majuscules ni des accents ; `greater_than` = comparaison numérique stricte, avec la même lecture des nombres que la validation de l'api (`condition_not_a_number` sinon). Une valeur absente fait échouer (`missing_value`), sauf avec `exists`. Ensuite, on ne suit que les nœuds de la branche choisie ; une branche vide ne fait rien.
    - **Historique** : chaque nœud exécuté, condition comprise, écrit un `run_steps` (`position`, `input`, `output`, `error`, heures de début et de fin). Le caractère NUL est retiré de tout ce qui est écrit.
-   - **Vérification par service** (`authorize`) : point d'accroche prévu pour la vérification Discord à l'exécution (section 6). **Pas encore branché** dans `src/worker/main.ts` : à faire avec #128, avant toute ouverture à d'autres utilisateurs que l'équipe.
+   - **Vérification par service** (`authorize`, `src/engine/authorize.ts`) : avant chaque appel à Discord, par le moteur et par le polling, le salon doit être sur le serveur de l'utilisateur (section 6). Sinon l'étape ou le poll échoue (`discord_channel_not_owned`, `discord_not_connected`) et rien n'est envoyé.
+   - **Identifiants** (`src/engine/credentials.ts`) : le jeton OAuth de la connexion active est déchiffré au moment de l'appel, jamais écrit dans un run ni journalisé. Un jeton illisible (clé retirée, valeur modifiée) fait échouer l'étape (`credentials_unreadable`).
 3. Fin, en une transaction : `runs` (`success` ou `failed`), `jobs` (`done` ou `failed`) et `locked_at = NULL`. Le run s'arrête à la première étape en échec. La mise à jour du job ne s'applique que s'il est encore `running` avec le même `attempts` : un worker en retard n'écrase jamais une autre tentative. Un job `failed` ferme aussi son run s'il est resté `running`.
 
 **Code d'erreur du job** (`jobs.error`) : jamais le message brut d'une erreur, qui peut contenir la requête SQL et ses paramètres (un jeton, le contenu d'un mail). Seules les erreurs levées par notre code (`JobError`) gardent leur code (`job_error` si ce code est vide) ; une erreur de requête devient `database_error`, toute autre erreur `internal_error`.
@@ -304,12 +312,14 @@ Elles tournent dans une boucle à part des voies de jobs : un job lent ne les re
 
 - **Toutes les minutes** : les jobs `running` avec `locked_at < now() - interval '10 minutes'` passent `failed` (`jobs.error = 'interrupted'`), et leur run passe `failed`. `runs` n'a pas de colonne d'erreur : la cause est sur le job.
 - **Une fois par jour** : `DELETE FROM trigger_events WHERE received_at < now() - interval '30 days'`.
-- **À ajouter** : supprimer les lignes expirées de `oauth_states` et `oidc_exchange_codes` (`expires_at < now()`). Elles sont déjà refusées à l'usage ; la purge ne fait que libérer la place.
+- **Toutes les heures** : suppression des lignes expirées (`expires_at <= now()`) de `sessions`, `email_verifications` et `oidc_exchange_codes`, et de celles de `oauth_states` expirées depuis plus d'un jour (`src/worker/purge.ts`, #127). Elles sont déjà refusées à l'usage ; la purge ne fait que libérer la place. Le jour de grâce de `oauth_states` : un retour tardif de Google lit encore la demande expirée pour renvoyer l'erreur au bon client (web ou application).
+- **Refus durables au polling** (salon d'un autre serveur, connexion absente ou illisible) : le nœud est repollé dans 10 minutes au lieu de son intervalle, pour ne pas rappeler le service ni remplir les logs toutes les 15 secondes.
 
 ### Activer, désactiver, modifier un workflow
 
-- **Activer** : pour un trigger en webhook, création du webhook chez le service et ligne `webhook_subscriptions`. Pour un trigger en polling, ligne `trigger_states` avec `cursor = NULL`. Puis `enabled = true`. Si le webhook ne peut pas être créé, l'activation échoue entièrement.
-- **Désactiver** : suppression du webhook chez le service, des lignes `webhook_subscriptions` et `trigger_states`, puis `enabled = false`. Une réactivation repart d'un nouveau baseline.
+- **Activer** : les salons Discord sont vérifiés chez Discord (section 6). Pour un trigger en webhook, le webhook est créé chez le service **avant** la transaction (appel réseau, avec le jeton de l'utilisateur et un secret neuf), puis la transaction enregistre `webhook_subscriptions` (secret chiffré) et `enabled = true`. Si la transaction échoue, ou si un double clic a déjà activé le workflow, le webhook en trop est supprimé chez le service. Pour un trigger en polling, ligne `trigger_states` avec `cursor = NULL`, puis `enabled = true`. Si le webhook ne peut pas être créé, l'activation échoue entièrement (502 `webhook_failed`).
+- **Désactiver** : dans une transaction, suppression des lignes `webhook_subscriptions` et `trigger_states`, puis `enabled = false` ; ensuite, hors transaction, suppression du webhook chez le service. Si le service ne répond pas, le workflow reste désactivé et la route refuse ses envois (404) ; le webhook est à supprimer à la main dans les réglages du dépôt. Une réactivation repart d'un nouveau baseline, avec un nouveau webhook et un nouveau secret.
+- **Déconnecter un service** : les workflows qui l'utilisent sont désactivés, et leurs webhooks supprimés chez le service avec le jeton lu juste avant de supprimer la connexion.
 - **Modifier** : les nœuds sont mis à jour par `key` (ajout, modification, suppression). Changer le `service` ou le `type` du trigger est refusé : il faut créer un nouveau workflow.
 
 ### Connexion d'un utilisateur
@@ -317,7 +327,7 @@ Elles tournent dans une boucle à part des voies de jobs : un job lent ne les re
 - **Inscription locale** : `accepted_terms` doit valoir `true` ; le compte est créé avec `terms_accepted_at = now()` et la version courante des conditions, puis le mail de confirmation est envoyé.
 - **Login local** : web → `POST /auth/login` (cookie posé, jeton jamais dans la réponse) ; mobile → `POST /auth/token` (jeton dans la réponse).
 - **Login OIDC, web** : `/authorize?client=web` crée une ligne `oauth_states` et pose un cookie temporaire. Au callback, le `state` haché doit exister, ne pas être expiré, et correspondre au cookie du navigateur ; la ligne est supprimée (usage unique). Si le compte doit être créé, `accepted_terms` doit être vrai. Le cookie de session est posé, puis redirection vers le site.
-- **Login OIDC, mobile** : `/authorize?client=mobile&code_challenge=…` ; au callback, un code à usage unique est créé dans `oidc_exchange_codes` et l'app est renvoyée vers `area://auth/callback?code=…`. `POST /auth/oidc/exchange` supprime le code (`DELETE … RETURNING`) seulement s'il n'est pas expiré et si `SHA-256(code_verifier)` correspond, puis crée la session.
+- **Login OIDC, mobile** (#89) : `/authorize?client=mobile&code_challenge=…[&client_state=…]`, sans cookie ; au callback, un code à usage unique (60 s) est créé dans `oidc_exchange_codes` et l'app est renvoyée vers `area://auth/callback?code=…&state=<client_state>` (ou `?error=…`). `POST /auth/oidc/exchange` supprime le code (`DELETE … RETURNING`) s'il n'est pas expiré, **puis** compare `SHA-256(code_verifier)` au `code_challenge` : un essai raté brûle le code. Session renvoyée dans le corps, jamais dans une URL. Code inconnu, expiré, déjà utilisé ou mauvais `code_verifier` : même réponse, 422 `invalid_code`.
 - **Pas de liaison automatique** : un login OIDC dont l'email appartient déjà à un compte local est refusé (`email_taken`).
 
 ### Jetons OAuth2
@@ -325,6 +335,10 @@ Elles tournent dans une boucle à part des voies de jobs : un job lent ne les re
 Avant un appel, si `expires_at` est proche, le worker rafraîchit le jeton et met à jour la ligne. Si le refresh est
 refusé, dans une seule transaction : la connexion passe `revoked`, les workflows qui utilisent ce service sont
 désactivés, et l'étape échoue avec une erreur explicite.
+
+**État au 12/12/2026** : le refresh n'est pas encore fait (#26). Aucun service branché n'en a besoin : les jetons
+d'une OAuth App GitHub n'expirent pas, et Discord passe par le jeton du bot. Il faudra le faire avec Gmail, Google
+Calendar et Spotify.
 
 ## 6. Ce que la base garantit, et ce que l'api doit vérifier
 
@@ -343,15 +357,15 @@ désactivés, et l'étape échoue avec une erreur explicite.
 | Un login web est lié au navigateur, un login mobile a son PKCE, une connexion de service a son utilisateur | les trois cas incomplets refusés (07/12/2026) |
 | Un code d'échange mobile ne sert qu'une fois | second `DELETE … RETURNING` : 0 ligne (07/12/2026) |
 
-**Vérifié par l'`api` à l'enregistrement** (workflow invalide refusé, rien n'est écrit) :
+**Vérifié par l'`api` à l'enregistrement** (workflow invalide refusé, rien n'est écrit), sauf mention contraire :
 
 - au moins une réaction ;
 - les `position` se suivent, et toutes les réactions après la condition ont une `branch` ;
 - `service` et `type` existent dans le catalogue, et `config` respecte le schéma zod du nœud ;
 - chaque `{{ key.champ }}` pointe vers un nœud **précédent** qui **déclare** ce champ, et jamais vers un nœud de l'autre branche (un nœud `else` ne peut pas lire un nœud `then`) ;
 - le service ou le type du trigger n'a pas changé (en modification) ;
-- **Discord** : le `channel_id` appartient au serveur (`guild_id`) de l'utilisateur. Le bot étant présent sur les serveurs de tous les utilisateurs, sans cette vérification un utilisateur pourrait lire ou poster dans le salon d'un autre. Trois règles en découlent : `channel_id` est **littéral**, une référence `{{ }}` y est refusée (sinon le vrai salon n'est connu qu'à l'exécution ; fait, `literalParams`) ; le `guild_id` renvoyé par `GET /channels/{id}` doit être **égal** à celui de la connexion (un salon privé avec le bot n'a pas de `guild_id` : refusé) ; la même vérification est **refaite par le worker avant chaque appel**, car l'utilisateur peut quitter le serveur ou reconnecter Discord sur un autre après l'enregistrement. **État au 11/12/2026 : ni la vérification à l'enregistrement ni celle de l'exécution ne sont faites** (#128). Le worker a le point d'accroche (`authorize`, pour le moteur et le polling), pas encore branché. Tant que ce n'est pas fait, n'importe quel compte peut lire ou écrire dans un salon d'un autre serveur où se trouve le bot : l'instance ne doit pas être ouverte à d'autres utilisateurs que l'équipe. Le service revalide aussi le format du salon avant chaque requête (`discord_invalid_channel`) ;
-- **boucles évidentes** refusées : « nouvelle issue sur le dépôt X → créer une issue sur X », « mail reçu → envoyer un mail à soi-même ». (Pas besoin pour Discord : le bot ignore ses propres messages.)
+- **Discord** : le `channel_id` appartient au serveur (`guild_id`) de l'utilisateur. Le bot étant présent sur les serveurs de tous les utilisateurs, sans cette vérification un utilisateur pourrait lire ou poster dans le salon d'un autre. Trois règles en découlent : `channel_id` est **littéral**, une référence `{{ }}` y est refusée (sinon le vrai salon n'est connu qu'à l'exécution ; fait, `literalParams`) ; le `guild_id` renvoyé par `GET /channels/{id}` doit être **égal** à celui de la connexion (un salon privé avec le bot n'a pas de `guild_id` : refusé) ; la même vérification est **refaite par le worker avant chaque appel**, car l'utilisateur peut reconnecter Discord sur un autre serveur après l'activation. **Fait (#128)** : par l'api **à l'activation** (422 `workflow_invalid`, un détail par nœud ; Discord injoignable : 502), et par le worker avant chaque appel du moteur et du polling (`src/services/discord-channels.ts`). L'activation et non l'enregistrement : la connexion Discord n'existe pas forcément quand on enregistre, et un workflow désactivé ne fait rien. Le serveur d'un salon est gardé 10 minutes en mémoire (un salon ne change jamais de serveur) ; celui de l'utilisateur est relu en base à chaque fois. Le service revalide aussi le format du salon avant chaque requête (`discord_invalid_channel`) ;
+- **boucles évidentes** refusées : une réaction peut déclarer `loopsWith` (`src/services/types.ts`). Fait pour GitHub : « nouvelle issue sur le dépôt X → créer une issue sur X », même dépôt écrit avec d'autres majuscules ; le dépôt de `create_issue` est littéral pour que la règle le voie. Reste « mail reçu → envoyer un mail à soi-même », à ajouter avec Gmail. (Pas besoin pour Discord : le bot ignore ses propres messages.)
 
 ## 7. Particularités des services
 
@@ -360,7 +374,7 @@ de la connaissance des API, pas d'un test.
 
 | Service | Auth | Actions | REActions | Dédup (`external_id`) et `config` |
 |---|---|---|---|---|
-| GitHub | OAuth2 (OAuth App : jetons sans expiration ni refresh, `refresh_token` et `expires_at` NULL) | `new_issue`, `new_push` par **webhook** (URL publique nécessaire, tunnel en local) | `create_issue` | Id de l'issue, ou sha du commit pour un push. `config` : dépôt. Un webhook par nœud (`webhook_subscriptions`). |
+| GitHub | OAuth2 (OAuth App, scopes `repo admin:repo_hook` : jetons sans expiration ni refresh, `refresh_token` et `expires_at` NULL). Tous les appels partent avec le jeton de l'utilisateur : GitHub ne laisse agir que sur ses dépôts. | `new_issue` (issue ouverte ; sorties `number`, `title`, `url`, `labels` séparées par des virgules, `author`, `body`, `repo`) et `new_push` (sorties `branch`, `author`, `message`, `commit_id`, `commit_url`, `commit_count`, `repo`), par **webhook** (URL publique `PUBLIC_API_URL` nécessaire, tunnel en local). Il faut être administrateur du dépôt pour y créer le webhook. | `create_issue` (sorties `number`, `url`) | `issue:<id de l'issue>`, ou `push:<ref>:<sha>` pour un push. `config` : dépôt `propriétaire/nom` (revalidé avant chaque requête, `github_invalid_repo`), branche facultative pour `new_push`. Un webhook par nœud (`webhook_subscriptions`), avec un secret propre. Codes d'erreur : `github_not_connected`, `github_invalid_repo`, `github_unauthorized`, `github_forbidden`, `github_not_found`, `github_rejected`, `github_rate_limited`, `github_unavailable`, `github_unreachable`, `github_bad_response`. |
 | Gmail | OAuth2 Google (refresh token seulement au premier consentement avec `access_type=offline` ; accès d'1 h ; en mode test, refresh tokens valables 7 jours) | `new_mail` par polling, curseur `historyId` | `send_mail` | Id du message. Le `historyId` expire après un certain temps : si le curseur n'est plus valide, nouveau baseline. |
 | Google Calendar | OAuth2 Google, même application Google que Gmail mais **connexion séparée** (`service = 'google_calendar'`, scope Calendar) | `event_starting_soon` par polling (événements qui commencent dans les N prochaines minutes) | `create_event` | Id de l'événement + heure de début : un événement déplacé redéclenche, c'est voulu. `config` : agenda, N minutes ; titre, début, durée pour la réaction. |
 | Spotify | OAuth2 (en mode développement, utilisateurs ajoutés à la main) | `track_liked` par polling | `add_to_playlist` | Id du titre : un titre retiré puis reliké ne redéclenche pas (limite assumée). `config` : playlist pour la réaction. |

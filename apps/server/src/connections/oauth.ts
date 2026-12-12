@@ -116,7 +116,8 @@ export async function exchangeCode(provider: OAuthProvider, code: string, codeVe
     accessToken: access_token,
     refreshToken: refresh_token ?? null,
     expiresAt: expires_in === undefined ? null : new Date(Date.now() + expires_in * 1000),
-    scopes: scope ? scope.split(" ") : provider.scopes,
+    // Séparés par des espaces (RFC 6749), par des virgules chez GitHub.
+    scopes: scope ? scope.split(/[\s,]+/).filter(Boolean) : provider.scopes,
     extra,
   };
 }

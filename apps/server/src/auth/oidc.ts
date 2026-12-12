@@ -1,14 +1,17 @@
-// Login « Se connecter avec Google » (OIDC), côté web (#21, doc/adr/0010-login-oidc-web-et-mobile.md).
+// Login « Se connecter avec Google » (OIDC), web (#21) et mobile (#89), doc/adr/0010-login-oidc-web-et-mobile.md.
 //
-// 1. authorize : une ligne `oauth_states` (state haché, PKCE, nonce, case des conditions) et un cookie temporaire
-//    qui lie le login à ce navigateur. L'utilisateur part chez Google.
-// 2. callback : le state est consommé une seule fois, le cookie doit correspondre, le code est échangé de serveur à
-//    serveur contre l'`id_token`, qui dit qui est l'utilisateur. Puis on retrouve ou on crée son compte.
-import { createHash } from "node:crypto";
+// 1. authorize : une ligne `oauth_states` (state haché, PKCE, nonce, case des conditions). Web : un cookie
+//    temporaire lie le login à ce navigateur. Mobile : l'application envoie son `code_challenge` (PKCE app ↔ serveur).
+//    L'utilisateur part chez Google.
+// 2. callback : le state est consommé une seule fois (web : le cookie doit correspondre), le code est échangé de
+//    serveur à serveur contre l'`id_token`, qui dit qui est l'utilisateur. Puis on retrouve ou on crée son compte.
+// 3. Mobile seulement : le retour vers l'application porte un code à usage unique, jamais le jeton de session.
+//    L'application l'échange avec son `code_verifier` (POST /auth/oidc/exchange).
+import { createHash, timingSafeEqual } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import type { Executor } from "../db/executor.js";
-import { oauthStates, users } from "../db/schema.js";
+import { oauthStates, oidcExchangeCodes, users } from "../db/schema.js";
 import { TERMS_VERSION } from "./terms.js";
 import { hashToken, newToken } from "./tokens.js";
 
@@ -22,6 +25,10 @@ const ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
 export const LOGIN_TTL_MS = 10 * 60 * 1000;
 /** L'échange du code est un appel réseau : jamais plus de 10 s. */
 const EXCHANGE_TIMEOUT_MS = 10_000;
+/** Durée de vie du code remis au mobile : l'application l'échange dès son retour. */
+export const MOBILE_CODE_TTL_MS = 60 * 1000;
+/** Adresse de retour vers l'application mobile (schéma déclaré par l'application Android). */
+export const MOBILE_CALLBACK_URL = "area://auth/callback";
 
 /** Échec prévu du retour, renvoyé au web dans `/auth/callback?error=<code>`. */
 export class OidcError extends Error {
@@ -45,16 +52,28 @@ export function loginCallbackUrl(webUrl: string): string {
   return new URL("/api/auth/oidc/google/callback", webUrl).toString();
 }
 
-/** Crée la demande et renvoie l'URL de Google, avec la valeur du cookie qui la lie au navigateur. */
+/**
+ * Qui lance le login. Web : lié au navigateur par un cookie. Mobile : `codeChallenge` (PKCE de l'application) et
+ * `clientState`, valeur de l'application renvoyée telle quelle au retour.
+ */
+export type LoginClient = { kind: "web" } | { kind: "mobile"; codeChallenge: string; clientState: string | null };
+
+/**
+ * Crée la demande et renvoie l'URL de Google. Web : avec la valeur du cookie qui la lie au navigateur.
+ * Mobile : `binding` vaut null, c'est le `code_challenge` qui lie la demande à l'application.
+ */
 export async function startGoogleLogin(executor: Executor, google: GoogleClient, acceptedTerms: boolean,
-  redirectUri: string): Promise<{ url: string; binding: string }> {
+  redirectUri: string, client: LoginClient = { kind: "web" }): Promise<{ url: string; binding: string | null }> {
   const state = newToken();
   const nonce = newToken();
   const codeVerifier = newToken();
-  const binding = newToken();
+  const binding = client.kind === "web" ? newToken() : null;
   await executor.insert(oauthStates).values({
-    stateHash: hashToken(state), purpose: "login", provider: "google", client: "web", codeVerifier, nonce,
-    acceptedTerms, browserBindingHash: hashToken(binding), expiresAt: new Date(Date.now() + LOGIN_TTL_MS),
+    stateHash: hashToken(state), purpose: "login", provider: "google", client: client.kind, codeVerifier, nonce,
+    acceptedTerms, browserBindingHash: binding === null ? null : hashToken(binding),
+    clientCodeChallenge: client.kind === "mobile" ? client.codeChallenge : null,
+    clientState: client.kind === "mobile" ? client.clientState : null,
+    expiresAt: new Date(Date.now() + LOGIN_TTL_MS),
   });
 
   const url = new URL(AUTHORIZE_URL);
@@ -75,24 +94,64 @@ export async function startGoogleLogin(executor: Executor, google: GoogleClient,
 export type PendingLogin = { codeVerifier: string; nonce: string; acceptedTerms: boolean };
 
 /**
- * Consomme la demande : supprimée en une requête, elle ne sert qu'une fois.
- * Null si elle est inconnue, expirée, ou si le cookie ne correspond pas.
+ * Une demande consommée : à quel client répondre, et `pending` null si elle est expirée ou, pour le web, si le
+ * cookie ne correspond pas. Mobile : `codeChallenge` et `clientState` de l'application.
+ */
+export type ConsumedLogin =
+  | { client: "web"; pending: PendingLogin | null }
+  | { client: "mobile"; pending: PendingLogin | null; codeChallenge: string; clientState: string | null };
+
+/**
+ * Consomme la demande : supprimée en une requête, elle ne sert qu'une fois, même expirée (on sait alors encore à
+ * quel client renvoyer l'erreur). Null si elle est inconnue.
  */
 export async function consumeLoginState(executor: Executor, state: string,
-  binding: string | undefined): Promise<PendingLogin | null> {
-  const [pending] = await executor.delete(oauthStates)
+  binding: string | undefined): Promise<ConsumedLogin | null> {
+  const [row] = await executor.delete(oauthStates)
     .where(and(
-      eq(oauthStates.stateHash, hashToken(state)), eq(oauthStates.purpose, "login"),
-      eq(oauthStates.provider, "google"), gt(oauthStates.expiresAt, new Date()),
+      eq(oauthStates.stateHash, hashToken(state)), eq(oauthStates.purpose, "login"), eq(oauthStates.provider, "google"),
     ))
     .returning({
-      codeVerifier: oauthStates.codeVerifier, nonce: oauthStates.nonce, acceptedTerms: oauthStates.acceptedTerms,
-      bindingHash: oauthStates.browserBindingHash,
+      client: oauthStates.client, codeVerifier: oauthStates.codeVerifier, nonce: oauthStates.nonce,
+      acceptedTerms: oauthStates.acceptedTerms, bindingHash: oauthStates.browserBindingHash,
+      codeChallenge: oauthStates.clientCodeChallenge, clientState: oauthStates.clientState, expiresAt: oauthStates.expiresAt,
     });
+  if (!row) return null;
+  const pending = row.expiresAt.getTime() > Date.now()
+    ? { codeVerifier: row.codeVerifier, nonce: row.nonce!, acceptedTerms: row.acceptedTerms } // nonce : non NULL pour un login (CHECK)
+    : null;
+  if (row.client === "mobile") {
+    // Pas de cookie : un code intercepté au retour ne sert à rien sans le code_verifier de l'application.
+    return { client: "mobile", pending, codeChallenge: row.codeChallenge!, clientState: row.clientState }; // CHECK : non NULL pour le mobile
+  }
   // Sans ce cookie, un attaquant lance un login avec SON compte Google et t'envoie le lien :
   // tu serais connecté à son compte AREA sans le savoir, et ce que tu y créerais serait à lui.
-  if (!pending || binding === undefined || pending.bindingHash !== hashToken(binding)) return null;
-  return { codeVerifier: pending.codeVerifier, nonce: pending.nonce!, acceptedTerms: pending.acceptedTerms }; // nonce : non NULL pour un login (CHECK)
+  const sameBrowser = binding !== undefined && row.bindingHash === hashToken(binding);
+  return { client: "web", pending: sameBrowser ? pending : null };
+}
+
+/** Code à usage unique remis au mobile au retour de Google, lié au `code_challenge` de l'application. */
+export async function createExchangeCode(executor: Executor, userId: string, codeChallenge: string): Promise<string> {
+  const code = newToken();
+  await executor.insert(oidcExchangeCodes).values({
+    codeHash: hashToken(code), userId, codeChallenge, expiresAt: new Date(Date.now() + MOBILE_CODE_TTL_MS),
+  });
+  return code;
+}
+
+/**
+ * Consomme le code et renvoie l'utilisateur, ou null si le code est inconnu, expiré, déjà utilisé, ou si
+ * `codeVerifier` ne correspond pas au `code_challenge`. Le code est supprimé AVANT la vérification : un essai avec
+ * un mauvais `code_verifier` le brûle, on ne peut donc pas en tester plusieurs sur le même code.
+ */
+export async function consumeExchangeCode(executor: Executor, code: string, codeVerifier: string): Promise<string | null> {
+  const [row] = await executor.delete(oidcExchangeCodes)
+    .where(and(eq(oidcExchangeCodes.codeHash, hashToken(code)), gt(oidcExchangeCodes.expiresAt, new Date())))
+    .returning({ userId: oidcExchangeCodes.userId, codeChallenge: oidcExchangeCodes.codeChallenge });
+  if (!row) return null;
+  const expected = Buffer.from(row.codeChallenge);
+  const actual = Buffer.from(createHash("sha256").update(codeVerifier).digest("base64url"));
+  return expected.length === actual.length && timingSafeEqual(expected, actual) ? row.userId : null;
 }
 
 const tokenResponse = z.looseObject({ id_token: z.string() });

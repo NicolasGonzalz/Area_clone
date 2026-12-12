@@ -4,6 +4,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Executor } from "../db/executor.js";
 import { jobs, triggerStates, workflowNodes, workflows } from "../db/schema.js";
+import { removeSubscriptions, type RemovedSubscription } from "../triggers/webhooks.js";
 import type { ConditionInput, ConditionOperator, NodeConfig, ReactionInput, WorkflowInput } from "./types.js";
 
 type WorkflowRow = typeof workflows.$inferSelect;
@@ -136,14 +137,18 @@ export async function deleteWorkflow(executor: Executor, workflowId: string): Pr
   await executor.delete(workflows).where(eq(workflows.id, workflowId));
 }
 /**
- * Active un workflow dont le déclencheur est en polling : son curseur part vide, donc le premier poll du worker
+ * Active un workflow. Déclencheur en polling : son curseur part vide, donc le premier poll du worker
  * sert de point de départ et ne déclenche rien (activer ne rejoue pas l'historique du service).
  * À appeler dans une transaction, sur un workflow désactivé et verrouillé.
  */
-export async function activateWorkflow(executor: Executor, workflowId: string): Promise<void> {
-  const [trigger] = await executor.select({ id: workflowNodes.id }).from(workflowNodes)
-    .where(and(eq(workflowNodes.workflowId, workflowId), eq(workflowNodes.kind, "trigger")));
-  await executor.insert(triggerStates).values({ nodeId: trigger!.id });
+export async function activateWorkflow(executor: Executor, workflowId: string,
+  mode: "polling" | "webhook" = "polling"): Promise<void> {
+  // Déclencheur webhook : pas de curseur, c'est le service qui prévient (abonnement enregistré par l'appelant).
+  if (mode === "polling") {
+    const [trigger] = await executor.select({ id: workflowNodes.id }).from(workflowNodes)
+      .where(and(eq(workflowNodes.workflowId, workflowId), eq(workflowNodes.kind, "trigger")));
+    await executor.insert(triggerStates).values({ nodeId: trigger!.id });
+  }
   await executor.update(workflows).set({ enabled: true }).where(eq(workflows.id, workflowId));
 }
 
@@ -151,12 +156,16 @@ export async function activateWorkflow(executor: Executor, workflowId: string): 
  * Désactive un workflow : son curseur est supprimé (une réactivation repart d'un nouveau point de départ),
  * et ses jobs pas encore pris ne s'exécuteront pas. Ils passent `failed` plutôt que d'être supprimés : un job
  * déjà retenté a des runs, effacés avec lui. Un job en cours se termine normalement.
+ * Son abonnement webhook est supprimé de la base (un envoi reçu ensuite répond 404) et renvoyé : à l'appelant de
+ * le supprimer aussi chez le service, après la transaction.
  * À appeler dans une transaction, sur un workflow activé et verrouillé.
  */
-export async function deactivateWorkflow(executor: Executor, workflowId: string): Promise<void> {
+export async function deactivateWorkflow(executor: Executor, workflowId: string): Promise<RemovedSubscription[]> {
   const nodeIds = executor.select({ id: workflowNodes.id }).from(workflowNodes).where(eq(workflowNodes.workflowId, workflowId));
   await executor.delete(triggerStates).where(inArray(triggerStates.nodeId, nodeIds));
+  const removed = await removeSubscriptions(executor, workflowId);
   await executor.update(jobs).set({ status: "failed", error: "workflow_disabled" })
     .where(and(eq(jobs.workflowId, workflowId), eq(jobs.status, "pending")));
   await executor.update(workflows).set({ enabled: false }).where(eq(workflows.id, workflowId));
+  return removed;
 }

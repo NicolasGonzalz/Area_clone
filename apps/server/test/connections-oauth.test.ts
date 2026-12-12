@@ -9,6 +9,8 @@ import { oauthStates, serviceConnections, users } from "../src/db/schema.js";
 import { createSession } from "../src/auth/sessions.js";
 import { hashToken } from "../src/auth/tokens.js";
 import { discordProvider, providersFromEnv } from "../src/connections/providers.js";
+import { createDiscordChannelCheck } from "../src/services/discord-channels.js";
+import type { DiscordRequest } from "../src/services/discord.js";
 import { createTokenCipher } from "../src/shared/token-cipher.js";
 import { buildTestApp, TEST_WEB_URL } from "./helpers/app.js";
 
@@ -34,8 +36,14 @@ const goodTokens = {
 let app: FastifyInstance;
 const createdUsers: string[] = [];
 
+// La vraie vérification des salons (#128), sur un faux Discord : le salon 222… est sur le serveur GUILD_ID.
+const channelsOnMyServer = (async (path: string) => ({ id: path.replace("/channels/", ""), guild_id: GUILD_ID })) as DiscordRequest;
+
 beforeAll(async () => {
-  app = await buildTestApp({ oauthProviders: [provider], tokenCipher: cipher, fetch: fakeFetch });
+  app = await buildTestApp({
+    oauthProviders: [provider], tokenCipher: cipher, fetch: fakeFetch,
+    discordChannel: createDiscordChannelCheck({ request: channelsOnMyServer }),
+  });
 });
 
 beforeEach(() => {

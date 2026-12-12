@@ -69,23 +69,38 @@ export type WebhookAction<Params extends z.ZodType = z.ZodType> = NodeDefinition
    */
   verifySignature(rawBody: Buffer, headers: WebhookHeaders, secret: string): boolean;
   /**
-   * Transforme le corps reçu en occurrence, ou null si l'événement ne concerne pas ce déclencheur.
-   * Les en-têtes servent quand le type d'événement n'est pas dans le corps (ex. `x-github-event`).
+   * Transforme le corps reçu en occurrence, ou null si l'événement ne concerne pas ce déclencheur (ex. un push sur
+   * une autre branche que celle de `config`). Les en-têtes servent quand le type d'événement n'est pas dans le corps
+   * (ex. `x-github-event`).
    */
-  parseEvent(body: unknown, headers: WebhookHeaders): Occurrence | null;
+  parseEvent(body: unknown, headers: WebhookHeaders, config: z.infer<Params>): Occurrence | null;
 };
 
 export type Action<Params extends z.ZodType = z.ZodType> = PollingAction<Params> | WebhookAction<Params>;
 
+/** Le déclencheur d'un workflow, tel qu'enregistré (sa config n'a jamais de {{ }}). */
+export type TriggerNode = { service: string; type: string; config: Record<string, unknown> };
+
 export type Reaction<Params extends z.ZodType = z.ZodType> = NodeDefinition<Params> & {
   /** `config` a déjà ses {{ }} résolus. Renvoie les valeurs déclarées dans `outputs`. */
   execute(config: z.infer<Params>, context: CallContext): Promise<NodeOutput>;
+  /**
+   * Boucle évidente, refusée à l'enregistrement : vrai si cette réaction, avec cette config, redéclencherait
+   * `trigger` à chaque exécution (ex. « nouvelle issue sur X → créer une issue sur X »). `config` est celle
+   * enregistrée : seuls ses `literalParams` sont sûrs d'être des valeurs, pas des références {{ }}.
+   */
+  loopsWith?: (trigger: TriggerNode, config: Record<string, unknown>) => boolean;
 };
 
 export type Service = {
   id: string;
   name: LocalizedText;
   auth: "oauth2" | "api_key";
+  /**
+   * Faux pour un service OAuth2 qui n'appelle jamais l'API avec le jeton de l'utilisateur (Discord : c'est le bot qui
+   * agit). Son jeton n'est alors ni lu ni déchiffré : `credentials` vaut null. Vrai par défaut.
+   */
+  usesUserToken?: boolean;
   actions: Action[];
   reactions: Reaction[];
 };

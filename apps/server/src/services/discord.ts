@@ -35,7 +35,7 @@ const HTTP_ERRORS: Record<number, string> = {
   429: "discord_rate_limited",
 };
 
-const channelId = z.string().regex(/^\d{17,20}$/);
+export const channelId = z.string().regex(/^\d{17,20}$/);
 
 const message = z.object({
   id: z.string().regex(/^\d+$/),
@@ -55,7 +55,7 @@ const messageIds = z.array(z.looseObject({ id: z.string().regex(/^\d+$/) }));
  * mais une config qui arriverait ici sans être revalidée (référence `{{ }}` résolue, base modifiée) pourrait,
  * avec `../` ou `?`, viser une autre route de l'API Discord avec le jeton du bot.
  */
-function checkedChannel(value: unknown): string {
+export function checkedChannel(value: unknown): string {
   const parsed = channelId.safeParse(value);
   if (!parsed.success) throw new JobError("discord_invalid_channel");
   return parsed.data;
@@ -71,7 +71,11 @@ function retryAfterMs(response: Response): number | undefined {
 
 const text = (fr: string, en: string) => ({ fr, en });
 
-export function createDiscordService(dependencies: DiscordDependencies = {}): Service {
+/** Appel à l'API Discord avec le jeton du bot, réponse validée par `schema`. */
+export type DiscordRequest = <T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, body?: unknown) => Promise<T>;
+
+/** Le client HTTP du bot, partagé par le service et par la vérification des salons (src/services/discord-channels.ts). */
+export function createDiscordClient(dependencies: DiscordDependencies = {}): DiscordRequest {
   const fetchImpl = dependencies.fetch ?? fetch;
   const botToken = dependencies.botToken ?? (() => process.env.DISCORD_BOT_TOKEN);
 
@@ -116,6 +120,11 @@ export function createDiscordService(dependencies: DiscordDependencies = {}): Se
     if (!parsed.success) throw new JobError("discord_bad_response");
     return parsed.data;
   }
+  return (path, schema, signal, body) => request(path, schema, signal, body);
+}
+
+export function createDiscordService(dependencies: DiscordDependencies = {}): Service {
+  const request = createDiscordClient(dependencies);
 
   const newMessageParams = z.strictObject({ channel_id: channelId });
   const newMessage: PollingAction<typeof newMessageParams> = {
@@ -209,6 +218,7 @@ export function createDiscordService(dependencies: DiscordDependencies = {}): Se
     id: "discord",
     name: text("Discord", "Discord"),
     auth: "oauth2", // l'utilisateur invite le bot par OAuth2 ; les appels passent par le jeton du bot
+    usesUserToken: false,
     actions: [newMessage],
     reactions: [sendMessage],
   };
