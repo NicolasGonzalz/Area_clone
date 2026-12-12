@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:area_mobile/data/api.dart';
-import 'package:area_mobile/data/fake_api.dart';
 import 'package:area_mobile/data/server_check.dart';
 import 'package:area_mobile/data/validation.dart';
 import 'package:area_mobile/main.dart';
@@ -13,8 +12,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_api.dart';
+
 /// L'application branchée sur le faux serveur, sans délai réseau.
-Widget fakeApp() => AreaApp(createApi: (_) => FakeAreaApi(delay: Duration.zero));
+Widget fakeApp() => AreaApp(createApi: (_) => FakeAreaApi());
 
 Future<void> signIn(WidgetTester tester, {String password = 'motdepasse-demo'}) async {
   await tester.enterText(find.byType(TextField).at(1), 'demo@area.dev');
