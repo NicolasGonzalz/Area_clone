@@ -85,7 +85,9 @@
       "invalid_origin": "La demande a été refusée pour des raisons de sécurité. Recharge la page et réessaie.",
       "workflow_invalid": "L'AREA contient des erreurs. Corrige les points signalés et réessaie.",
       "workflow_enabled": "Cette AREA est active : désactive-la dans Mes AREA avant de la modifier ou de la supprimer.",
-      "trigger_changed": "Le déclencheur d'une AREA existante ne peut pas changer : crée une nouvelle AREA."
+      "trigger_changed": "Le déclencheur d'une AREA existante ne peut pas changer : crée une nouvelle AREA.",
+      "service_not_connected": "Connecte d'abord les services utilisés par cette AREA, dans Services.",
+      "trigger_not_supported": "Ce déclencheur ne peut pas encore être activé."
     }
   },
   "notFound": {
@@ -138,6 +140,7 @@
     },
     "paused": "En pause",
     "toggle": "Activer « {{name}} »",
+    "toggleError": "Impossible de changer l'état de « {{name}} » : {{message}}",
     "edit": "Modifier",
     "editNamed": "Modifier « {{name}} »"
   },
