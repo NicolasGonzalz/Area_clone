@@ -5,6 +5,7 @@ import { services } from "../services/registry.js";
 import { providersFromEnv } from "../connections/providers.js";
 import { tokenCipherFromEnv } from "../shared/token-cipher.js";
 import { googleFromEnv } from "../auth/oidc.js";
+import { publicApiUrlFromEnv } from "../triggers/webhooks.js";
 import { buildApp } from "./app.js";
 
 const port = requireIntEnv("API_PORT");
@@ -15,6 +16,7 @@ const app = await buildApp({
   oauthProviders: providersFromEnv(),
   tokenCipher: tokenCipherFromEnv(),
   google: googleFromEnv(),
+  publicApiUrl: publicApiUrlFromEnv(),
 });
 
 // Arrêt propre
