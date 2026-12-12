@@ -1,5 +1,5 @@
 {
-  "updated": "Dernière mise à jour : 2 décembre 2026",
+  "updated": "Dernière mise à jour : 11 décembre 2026",
   "legalNotice": {
     "pageTitle": "Mentions légales - AREA",
     "title": "Mentions légales",
@@ -32,7 +32,7 @@
       },
       {
         "title": "Données de ton compte",
-        "body": "Nom d'utilisateur, adresse email et mot de passe. Ils servent à créer ton compte, à te connecter et à t'envoyer l'email de confirmation. Le mot de passe n'est jamais conservé en clair."
+        "body": "Adresse email et mot de passe. Ils servent à créer ton compte, à te connecter et à t'envoyer l'email de confirmation. Le mot de passe n'est jamais conservé en clair."
       },
       {
         "title": "Connexion avec Google",
@@ -48,7 +48,7 @@
       },
       {
         "title": "Ce que ton navigateur garde",
-        "body": "Seulement ta langue préférée. Aucun outil de mesure d'audience, aucun traceur publicitaire, aucun cookie tiers. Les polices sont servies par AREA, sans appel à un service extérieur."
+        "body": "Ta langue et ton thème (clair ou sombre), pour les retrouver à ta prochaine visite, et le cookie de session qui te garde connecté. Ce cookie n'est lisible que par AREA et il est effacé à la déconnexion. Aucun outil de mesure d'audience, aucun traceur publicitaire, aucun cookie tiers. Les polices sont servies par AREA, sans appel à un service extérieur."
       },
       {
         "title": "Partage des données",

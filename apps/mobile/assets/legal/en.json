@@ -1,5 +1,5 @@
 {
-  "updated": "Last updated: December 2, 2026",
+  "updated": "Last updated: December 11, 2026",
   "legalNotice": {
     "pageTitle": "Legal notice - AREA",
     "title": "Legal notice",
@@ -32,7 +32,7 @@
       },
       {
         "title": "Your account data",
-        "body": "Username, email address and password. They are used to create your account, sign you in and send you the confirmation email. Your password is never stored in plain text."
+        "body": "Email address and password. They are used to create your account, sign you in and send you the confirmation email. Your password is never stored in plain text."
       },
       {
         "title": "Signing in with Google",
@@ -48,7 +48,7 @@
       },
       {
         "title": "What your browser keeps",
-        "body": "Only your preferred language. No analytics, no advertising trackers, no third-party cookies. Fonts are served by AREA, without calling an external service."
+        "body": "Your language and theme (light or dark), to keep them for your next visit, and the session cookie that keeps you signed in. Only AREA can read this cookie, and it is erased when you sign out. No analytics, no advertising trackers, no third-party cookies. Fonts are served by AREA, without calling an external service."
       },
       {
         "title": "Data sharing",
