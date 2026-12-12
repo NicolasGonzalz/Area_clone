@@ -1,13 +1,12 @@
-import 'api.dart';
-import 'models.dart';
+import 'package:area_mobile/data/api.dart';
+import 'package:area_mobile/data/models.dart';
 
-/// Faux serveur en mémoire, pour avancer avant que le back ait les routes /workflows, /runs et /connections,
-/// et pour les tests. Les données passent par les mêmes `fromJson` que les vraies réponses.
-/// Lancer l'application avec : flutter run --dart-define=FAKE_API=true
+/// Faux serveur en mémoire, pour les tests uniquement : il n'est pas inclus dans l'application.
+/// Les données passent par les mêmes `fromJson` que les vraies réponses du serveur.
 class FakeAreaApi extends AreaApi {
-  FakeAreaApi({this.delay = const Duration(milliseconds: 300)});
+  FakeAreaApi({this.delay = Duration.zero});
 
-  /// Délai simulé du réseau, pour voir les états de chargement.
+  /// Délai simulé du réseau, pour tester les états de chargement.
   final Duration delay;
 
   static const _password = 'motdepasse-demo'; // 12 caractères minimum, comme le vrai serveur

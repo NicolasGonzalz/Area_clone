@@ -26,7 +26,7 @@ class ApiException implements Exception {
 }
 
 /// Tout ce que l'application demande au serveur. Deux versions :
-/// [HttpAreaApi] (le vrai serveur) et FakeAreaApi (données de démonstration, fake_api.dart).
+/// [HttpAreaApi] (le vrai serveur) et FakeAreaApi (faux serveur des tests, test/fake_api.dart).
 abstract class AreaApi {
   /// Jeton de session envoyé en `Authorization: Bearer`. Null avant la connexion.
   String? token;

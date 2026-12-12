@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_scope.dart';
 import 'data/api.dart';
-import 'data/fake_api.dart';
 import 'data/models.dart';
 import 'data/session_store.dart';
 import 'l10n/app_localizations.dart';
@@ -11,12 +10,9 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'theme.dart';
 
-/// `flutter run --dart-define=FAKE_API=true` : données de démonstration, sans serveur.
-const _useFakeApi = bool.fromEnvironment('FAKE_API');
-
 /// Point d'entrée : Flutter appelle main() au démarrage de l'app.
 void main() {
-  runApp(AreaApp(createApi: _useFakeApi ? (_) => FakeAreaApi() : HttpAreaApi.new));
+  runApp(const AreaApp(createApi: HttpAreaApi.new));
 }
 
 /// Racine de l'app. Garde la langue choisie et la session (qui est connecté, sur quel serveur).
