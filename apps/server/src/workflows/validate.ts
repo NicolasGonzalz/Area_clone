@@ -2,7 +2,7 @@
 // Fonction pure, sans base : elle renvoie toutes les erreurs d'un coup, chacune avec son chemin dans le corps
 // envoyé (`steps[1].config.subject`), pour que le builder les affiche sur la bonne étape.
 import type { z } from "zod";
-import type { OutputField, Service } from "../services/types.js";
+import type { OutputField, Service, TriggerNode } from "../services/types.js";
 import { containsReference, parseReferences, textsIn } from "./references.js";
 import type { NodeConfig, ReactionInput, WorkflowInput } from "./types.js";
 
@@ -12,7 +12,10 @@ export type ValidationIssue = { path: string; message: string };
 // null = nœud dont le type est inconnu (déjà signalé) : on ne signale pas en plus chaque référence vers lui.
 type Scope = Map<string, OutputField[] | null>;
 
-type NodeDefinition = { params: z.ZodType; literalParams?: string[]; outputs: OutputField[] };
+type NodeDefinition = {
+  params: z.ZodType; literalParams?: string[]; outputs: OutputField[];
+  loopsWith?: (trigger: TriggerNode, config: Record<string, unknown>) => boolean;
+};
 
 function findNode(services: Service[], kind: "actions" | "reactions", service: string, type: string, path: string,
   issues: ValidationIssue[]): NodeDefinition | null {
@@ -73,11 +76,15 @@ function checkConfig(definition: NodeDefinition | null, config: NodeConfig, scop
 }
 
 function checkReactions(services: Service[], reactions: ReactionInput[], scope: Scope, path: string,
-  issues: ValidationIssue[]): void {
+  issues: ValidationIssue[], trigger: TriggerNode): void {
   reactions.forEach((reaction, index) => {
     const reactionPath = `${path}[${index}]`;
     const definition = findNode(services, "reactions", reaction.service, reaction.type, reactionPath, issues);
     checkConfig(definition, reaction.config, scope, reactionPath, issues);
+    // Boucle évidente (#128) : la réaction redéclencherait le workflow à chaque exécution.
+    if (definition?.loopsWith?.(trigger, reaction.config)) {
+      issues.push({ path: reactionPath, message: "Boucle : cette réaction redéclencherait ce même workflow à chaque exécution" });
+    }
     scope.set(reaction.key, definition ? definition.outputs : null);
   });
 }
@@ -110,7 +117,7 @@ export function validateWorkflow(input: WorkflowInput, services: Service[]): Val
   checkConfig(trigger, input.trigger.config, new Map(), "trigger", issues);
 
   const scope: Scope = new Map([["trigger", trigger ? trigger.outputs : null]]);
-  checkReactions(services, input.steps, scope, "steps", issues);
+  checkReactions(services, input.steps, scope, "steps", issues, input.trigger);
   if (!condition) return issues;
 
   const [key = "", field = ""] = condition.ref.split(".");
@@ -128,7 +135,7 @@ export function validateWorkflow(input: WorkflowInput, services: Service[]): Val
   }
 
   // Chaque branche lit le déclencheur et les étapes, jamais l'autre branche : une seule des deux s'exécute.
-  checkReactions(services, condition.then, new Map(scope), "condition.then", issues);
-  checkReactions(services, condition.else, new Map(scope), "condition.else", issues);
+  checkReactions(services, condition.then, new Map(scope), "condition.then", issues, input.trigger);
+  checkReactions(services, condition.else, new Map(scope), "condition.else", issues, input.trigger);
   return issues;
 }
