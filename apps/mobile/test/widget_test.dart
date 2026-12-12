@@ -5,6 +5,7 @@ import 'package:area_mobile/data/api.dart';
 import 'package:area_mobile/data/server_check.dart';
 import 'package:area_mobile/data/validation.dart';
 import 'package:area_mobile/main.dart';
+import 'package:area_mobile/widgets/layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,7 +88,7 @@ void main() {
 
       await signIn(tester);
 
-      expect(find.text('Mails du prof sur Discord'), findsOneWidget);
+      expect(find.text('Météo du salon sur demande'), findsOneWidget);
       expect(await const FlutterSecureStorage().read(key: 'session_token'), 'fake-token');
     });
 
@@ -95,7 +96,7 @@ void main() {
       FlutterSecureStorage.setMockInitialValues({'session_token': 'fake-token'});
       await pumpApp(tester);
 
-      expect(find.text('Rappel parapluie'), findsOneWidget);
+      expect(find.text('Alerte pluie sur Discord'), findsOneWidget);
     });
 
     testWidgets('la déconnexion efface le jeton et revient à la connexion', (tester) async {
@@ -130,26 +131,32 @@ void main() {
     setUp(() => FlutterSecureStorage.setMockInitialValues({'session_token': 'fake-token'}));
 
     testWidgets('refuse d\'activer un workflow dont le service est expiré', (tester) async {
-      await pumpApp(tester);
+      phoneScreen(tester);
+      await tester.pumpWidget(AreaApp(createApi: (_) => FakeAreaApi(revokedServices: {'discord'})));
+      await tester.pumpAndSettle();
 
-      // 4e workflow : déclenché par Spotify, dont l'accès est révoqué dans le faux serveur.
-      await tapVisible(tester, find.byType(Switch).at(3));
+      // 4e workflow : déclenché par Discord, dont l'accès est révoqué pour ce test.
+      final toggle = find.descendant(
+        of: find.ancestor(of: find.text('Résumé du salon projet'), matching: find.byType(AreaCard)),
+        matching: find.byType(Switch),
+      );
+      await tapVisible(tester, toggle);
       await tester.pumpAndSettle();
 
       expect(find.text('Cannot enable: a service of this workflow is not connected.'), findsOneWidget);
-      expect(tester.widget<Switch>(find.byType(Switch).at(3)).value, isFalse);
+      expect(tester.widget<Switch>(toggle).value, isFalse);
     });
 
     testWidgets('montre les exécutions puis le détail avec l\'erreur', (tester) async {
       await pumpApp(tester);
 
-      await tapVisible(tester, find.text('Rappel parapluie'));
+      await tapVisible(tester, find.text('Alerte pluie sur Discord'));
       await tester.pumpAndSettle();
       await tapVisible(tester, find.textContaining('Failed'));
       await tester.pumpAndSettle();
 
       expect(find.text('Run details'), findsOneWidget);
-      expect(find.textContaining('Accès Gmail expiré'), findsOneWidget);
+      expect(find.textContaining('salon introuvable'), findsOneWidget);
     });
   });
 
