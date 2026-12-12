@@ -1,7 +1,7 @@
 # ADR-0003 : Les webhooks sont reçus par l'api et enregistrés par la fonction partagée du worker
 
 - **Date** : 02/12/2026
-- **Statut** : Acceptée. `recordOccurrence` est implémentée ; la route `POST /webhooks/github/{nodeId}` est dans le contrat, à coder.
+- **Statut** : Acceptée, implémentée (12/12/2026) : `recordOccurrence` est appelée par le polling et par la route `POST /webhooks/github/{nodeId}` (`src/api/routes/webhooks.ts`).
 - **Décidé par** : Marin et Daniel, lors du découpage Dev 1 / Dev 2
 
 ## Pourquoi un ADR
@@ -28,3 +28,11 @@ crée déjà des occurrences pour le polling (voir [ADR-0002](0002-moteur-noeuds
 ## Conséquences acceptées
 - L'api importe du code du dossier worker : c'est possible parce que les deux processus viennent de la même image ([ADR-0005](0005-deux-processus-une-image.md)).
 - Activer un workflow GitHub demande le module GitHub de Dev 2 (création du webhook chez GitHub) : c'est une dépendance entre les deux devs, à prévoir dans le planning.
+
+## Révision du 12/12/2026 : implémentation
+- **Qui l'a fait** : la route a finalement été écrite par Daniel avec le module GitHub, puisque la création du webhook, sa signature et le format des événements viennent du service.
+- **Secret par nœud, chiffré** : chaque activation crée un webhook avec un secret neuf, gardé chiffré dans `webhook_subscriptions` comme les jetons OAuth (SEC-CRYPTO). Un dump de la base ne permet pas de fabriquer un envoi accepté.
+- **Corps brut** : la route garde le corps en octets pour calculer la signature, puis le lit en JSON. Un JSON relu et réécrit ne donnerait pas la même signature.
+- **Appels réseau hors transaction** : le webhook est créé chez GitHub avant la transaction d'activation, et supprimé si elle échoue. À la désactivation, il est supprimé après la transaction : un GitHub qui ne répond pas n'empêche jamais de désactiver.
+- **Adresse publique** : `PUBLIC_API_URL`. Sans elle, un déclencheur webhook ne s'active pas (422 `trigger_not_supported`) au lieu de créer un webhook que GitHub ne pourrait jamais joindre.
+- **Preuves** : `apps/server/test/webhooks.test.ts` (activation, signature, dédup, ping, désactivation, déconnexion, exécution par le moteur) et `apps/server/test/github.test.ts`.
