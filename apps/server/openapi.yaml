@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -280,6 +280,7 @@ paths:
         - $ref: "#/components/parameters/OidcProvider"
         - $ref: "#/components/parameters/OAuthCode"
         - $ref: "#/components/parameters/OAuthState"
+        - $ref: "#/components/parameters/OAuthError"
       responses:
         "302":
           description: Redirection vers le client (succès ou `?error=`).
@@ -357,6 +358,7 @@ paths:
       description: |
         Renvoie l'URL du service vers laquelle rediriger l'utilisateur. Web uniquement pour l'instant.
         Pose un cookie temporaire qui lie la demande à ce navigateur ; un retour sans lui est refusé.
+        404 si le service ne se connecte pas par OAuth2, ou si ses identifiants ne sont pas configurés sur le serveur.
       parameters:
         - $ref: "#/components/parameters/Service"
       responses:
@@ -381,15 +383,23 @@ paths:
       tags: [connections]
       operationId: finishConnection
       summary: Retour du service après autorisation
-      description: Appelé par le navigateur au retour du service. Stocke les jetons chiffrés puis redirige vers le client.
+      description: |
+        Appelé par le navigateur au retour du service, jamais par les clients. Adresse à déclarer chez le
+        fournisseur : `<adresse du web>/api/connections/{service}/callback`. Vérifie le `state` (usage unique,
+        10 minutes) et le cookie temporaire posé par `/authorize`, échange le code, stocke les jetons chiffrés,
+        puis redirige vers la page `/services` du web :
+        - succès : `/services?connected=<service>` ;
+        - échec : `/services?service=<service>&connection_error=<code>`, avec `access_denied`, `invalid_state`,
+          `exchange_failed` ou `provider_unreachable` (`unknown_service` sans `service`). Rien n'est enregistré.
       security: []
       parameters:
         - $ref: "#/components/parameters/Service"
         - $ref: "#/components/parameters/OAuthCode"
         - $ref: "#/components/parameters/OAuthState"
+        - $ref: "#/components/parameters/OAuthError"
       responses:
         "302":
-          description: Redirection vers le client.
+          description: Redirection vers la page `/services` du web (succès ou `connection_error`).
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -724,7 +734,15 @@ components:
     OAuthCode:
       name: code
       in: query
-      required: true
+      required: false
+      description: Absent quand l'utilisateur a refusé chez le fournisseur (voir `error`).
+      schema:
+        type: string
+    OAuthError:
+      name: error
+      in: query
+      required: false
+      description: Envoyé par le fournisseur à la place de `code`, par exemple `access_denied` (bouton « Annuler »).
       schema:
         type: string
     OAuthState:
