@@ -92,8 +92,7 @@ http://localhost:8025.
 
 ### Fausse API pour les routes pas encore codées
 
-Les routes que le serveur n'a pas encore (activation d'une AREA, services connectés, connexion Google,
-suppression du compte) peuvent être simulées avec MSW en créant `apps/web/.env.development.local` (ignoré
+Les routes que le serveur n'a pas encore (services connectés, connexion Google, suppression du compte) peuvent être simulées avec MSW en créant `apps/web/.env.development.local` (ignoré
 par git) :
 
 ```
@@ -101,10 +100,9 @@ VITE_MOCK_API=true
 ```
 
 puis en relançant `npm run dev`. La fausse API ne répond qu'à ces routes, avec les données de `src/mocks/`
-(services connectés d'exemple) ; tout le reste part vers le vrai serveur. Activer ou désactiver une AREA est
-simulé en mémoire sur les vraies AREA du serveur. Retirer
-chaque handler de `src/mocks/handlers.ts` dès que la route existe côté back. Ce mode n'existe qu'avec
-`npm run dev` : `src/mocks/` et le service worker sont absents du build de production.
+(services connectés d'exemple) ; tout le reste part vers le vrai serveur. Retirer chaque handler de
+`src/mocks/handlers.ts` dès que la route existe côté back. Ce mode n'existe qu'avec `npm run dev` : `src/mocks/`
+et le service worker sont absents du build de production.
 
 Les valeurs que le back ne fournit pas encore sont marquées « À REMPLACER » dans
 `src/features/workflows/api/placeholders.ts` : les statistiques sur 7 jours (affichées seulement avec la fausse
@@ -136,17 +134,18 @@ http://localhost:8080.
 
 ## État actuel
 
-Le front suit le contrat `apps/server/openapi.yaml` (version 0.3.0). Côté serveur, existent `/health`,
+Le front suit le contrat `apps/server/openapi.yaml` (version 0.4.0). Côté serveur, existent `/health`,
 `/about.json`, l'inscription, la confirmation de l'email, la connexion, la déconnexion, `GET /me`, et la liste,
-la création, la lecture, la modification et la suppression des workflows : le front les utilise directement.
-Le reste (activation, services connectés, connexion Google, suppression du compte) passe par la fausse API en
+la création, la lecture, la modification, la suppression, l'activation et la désactivation des workflows : le
+front les utilise directement. Le reste (services connectés, connexion Google, suppression du compte) passe par la fausse API en
 attendant le back.
 
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
 - Inscription avec acceptation des conditions (`accepted_terms`), confirmation de l'email sur `/verify-email`.
 - Connexion Google : `/auth/oidc/google/authorize?client=web`, puis retour sur `/auth/callback`.
-- Mes AREA (`/workflows`) : liste, activation, services révoqués. Services (`/services`) : connexion et
+- Mes AREA (`/workflows`) : liste, activation (un refus du serveur, comme un service à connecter, est affiché
+  au-dessus de la liste), services révoqués. Services (`/services`) : connexion et
   déconnexion. Paramètres (`/settings`) en trois onglets : compte, apparence (langue, thème clair / sombre),
   confidentialité (documents légaux, suppression du compte).
 - Builder (`/workflows/new`, `/workflows/:id/edit`) : éditeur visuel en nœuds (React Flow), avec la liste de
