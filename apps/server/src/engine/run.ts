@@ -5,12 +5,13 @@
 // La condition choisit une branche ; seuls les nœuds de cette branche sont exécutés ensuite. Le run s'arrête à
 // la première étape en échec. Chaque nœud exécuté écrit une ligne `run_steps`, dans l'ordre d'exécution.
 // Le run est clos dans la même transaction que le job (closeInTransaction, voir src/worker/jobs.ts).
-import { and, asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import type { Transaction } from "../db/executor.js";
-import { runs, runSteps, serviceConnections, workflowNodes, workflows } from "../db/schema.js";
+import { runs, runSteps, workflowNodes, workflows } from "../db/schema.js";
 import { callService } from "../services/call.js";
-import type { Credentials, NodeOutput, Reaction, Service } from "../services/types.js";
+import type { NodeOutput, Reaction, Service } from "../services/types.js";
+import { noUserCredentials, type CredentialsLookup } from "./credentials.js";
 import { storable } from "../shared/text.js";
 import { JobError, toStoredError } from "../worker/errors.js";
 import { extendLock, type ClaimedJob, type JobHandler, type JobResult } from "../worker/jobs.js";
@@ -20,11 +21,15 @@ import { resolveConfig, type RunValues } from "../workflows/references.js";
 export type EngineOptions = {
   /** Services disponibles : le registre en production, le service de test dans les tests. */
   registry: readonly Service[];
-  /** Identifiants de l'utilisateur pour un service. Par défaut, voir defaultCredentials. */
-  credentialsFor?: (userId: string, service: Service) => Promise<Credentials>;
+  /**
+   * Identifiants de l'utilisateur pour un service. Le worker branche connectionCredentials (jeton déchiffré) ;
+   * par défaut noUserCredentials, qui suffit aux services à clé globale (src/engine/credentials.ts).
+   */
+  credentialsFor?: CredentialsLookup;
   /**
    * Vérifications propres à un service, avant chaque appel : lever une JobError refuse l'appel.
-   * C'est ici que se branchera la vérification « ce salon Discord appartient bien à l'utilisateur » (#128).
+   * Le worker y branche la vérification « ce salon Discord est sur le serveur de l'utilisateur » (#128,
+   * src/engine/authorize.ts).
    */
   authorize?: (check: NodeCheck) => Promise<void>;
   /** Délai de chaque appel à un service (10 s par défaut). */
@@ -32,20 +37,6 @@ export type EngineOptions = {
 };
 
 export type NodeCheck = { userId: string; service: string; type: string; config: unknown };
-
-/**
- * Identifiants par défaut : rien pour un service à clé globale ; pour un service OAuth2, le jeton de la
- * connexion active de l'utilisateur, ou null s'il n'en a pas (le service échoue alors avec son propre code).
- * Le jeton sera déchiffré ici quand SEC-CRYPTO (#95) le chiffrera en base.
- */
-export async function defaultCredentials(userId: string, service: Service): Promise<Credentials> {
-  if (service.auth === "api_key") return null;
-  const [connection] = await db
-    .select({ accessToken: serviceConnections.accessToken })
-    .from(serviceConnections)
-    .where(and(eq(serviceConnections.userId, userId), eq(serviceConnections.service, service.id), eq(serviceConnections.status, "active")));
-  return connection ? { accessToken: connection.accessToken } : null;
-}
 
 type Step = {
   nodeId: string | null;
@@ -76,7 +67,7 @@ function triggerValues(payload: unknown): NodeOutput {
 }
 
 export function createJobHandler(options: EngineOptions): JobHandler {
-  const { registry, credentialsFor = defaultCredentials, authorize, timeoutMs } = options;
+  const { registry, credentialsFor = noUserCredentials, authorize, timeoutMs } = options;
 
   function findReaction(serviceId: string | null, type: string | null): { service: Service; reaction: Reaction } {
     const service = registry.find((s) => s.id === serviceId);
