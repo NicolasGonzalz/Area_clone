@@ -4,7 +4,11 @@ import 'package:area_mobile/data/models.dart';
 /// Faux serveur en mémoire, pour les tests uniquement : il n'est pas inclus dans l'application.
 /// Les données passent par les mêmes `fromJson` que les vraies réponses du serveur.
 class FakeAreaApi extends AreaApi {
-  FakeAreaApi({this.delay = Duration.zero});
+  FakeAreaApi({this.delay = Duration.zero, Set<String> revokedServices = const {}}) {
+    for (final connection in _connections) {
+      if (revokedServices.contains(connection['service'])) connection['status'] = 'revoked';
+    }
+  }
 
   /// Délai simulé du réseau, pour tester les états de chargement.
   final Duration delay;
@@ -13,45 +17,28 @@ class FakeAreaApi extends AreaApi {
 
   User? _user;
 
+  // La Météo utilise la clé du serveur : seul Discord se connecte (OAuth2, pour inviter le bot).
   final _connections = [
-    {
-      'service': 'github',
-      'status': 'active',
-      'scopes': ['repo'],
-      'created_at': '2026-11-20T09:05:00Z',
-    },
-    {
-      'service': 'gmail',
-      'status': 'active',
-      'scopes': ['gmail.send'],
-      'created_at': '2026-11-20T09:06:00Z',
-    },
     {
       'service': 'discord',
       'status': 'active',
       'scopes': ['bot'],
-      'created_at': '2026-11-20T09:07:00Z',
-    },
-    {
-      'service': 'spotify',
-      'status': 'revoked',
-      'scopes': ['user-library-read'],
-      'created_at': '2026-11-20T09:08:00Z',
+      'created_at': '2026-12-10T09:07:00Z',
     },
   ];
 
   final _workflows = [
-    _workflow('1', 'Nouvelle issue sur Discord', true, 'github', 'new_issue'),
-    _workflow('2', 'Mails du prof sur Discord', true, 'gmail', 'new_mail'),
-    _workflow('3', 'Rappel parapluie', false, 'weather', 'weather_condition'),
-    _workflow('4', 'Titres likés dans une playlist', false, 'spotify', 'track_liked'),
+    _workflow('1', 'Météo du salon sur demande', true, 'discord', 'new_message'),
+    _workflow('2', 'Alerte pluie sur Discord', true, 'weather', 'rain_tomorrow'),
+    _workflow('3', 'Canicule sur Discord', false, 'weather', 'temp_above'),
+    _workflow('4', 'Résumé du salon projet', false, 'discord', 'new_message'),
   ];
 
   static Map<String, Object?> _workflow(String n, String name, bool enabled, String service, String type) => {
     'id': '10000000-0000-4000-8000-00000000000$n',
     'name': name,
     'enabled': enabled,
-    'created_at': '2026-11-21T10:00:00Z',
+    'created_at': '2026-12-11T10:00:00Z',
     'trigger': {'service': service, 'type': type},
   };
 
@@ -61,44 +48,42 @@ class FakeAreaApi extends AreaApi {
       'id': '20000000-0000-4000-8000-000000000001',
       'workflow_id': '10000000-0000-4000-8000-000000000001',
       'status': 'success',
-      'started_at': '2026-12-07T17:48:00Z',
-      'finished_at': '2026-12-07T17:48:03Z',
+      'started_at': '2026-12-12T17:48:00Z',
+      'finished_at': '2026-12-12T17:48:02Z',
       'steps': [
-        _step('trigger', 'github', 'new_issue'),
-        _step('node_1', 'discord', 'send_message'),
-        _step('node_2', 'gmail', 'send_mail'),
-        _step('node_3', 'google_calendar', 'create_event'),
-        _step('node_4', 'github', 'create_issue'),
-      ],
-    },
-    {
-      'id': '20000000-0000-4000-8000-000000000004',
-      'workflow_id': '10000000-0000-4000-8000-000000000001',
-      'status': 'failed',
-      'started_at': '2026-12-06T09:12:00Z',
-      'finished_at': '2026-12-06T09:12:02Z',
-      'steps': [
-        _step('trigger', 'github', 'new_issue'),
-        _step('node_1', 'discord', 'send_message', error: 'Discord a refusé le message (salon introuvable)'),
+        _step('trigger', 'discord', 'new_message'),
+        _step('node_1', 'weather', 'get_weather'),
+        _step('node_2', 'discord', 'send_message'),
       ],
     },
     {
       'id': '20000000-0000-4000-8000-000000000002',
-      'workflow_id': '10000000-0000-4000-8000-000000000002',
-      'status': 'success',
-      'started_at': '2026-12-07T16:50:00Z',
-      'finished_at': '2026-12-07T16:50:01Z',
-      'steps': [_step('trigger', 'gmail', 'new_mail'), _step('node_1', 'discord', 'send_message')],
+      'workflow_id': '10000000-0000-4000-8000-000000000001',
+      'status': 'failed',
+      'started_at': '2026-12-12T09:12:00Z',
+      'finished_at': '2026-12-12T09:12:10Z',
+      'steps': [
+        _step('trigger', 'discord', 'new_message'),
+        _step('node_1', 'weather', 'get_weather', error: 'OpenWeather ne répond pas (délai dépassé)'),
+      ],
     },
     {
       'id': '20000000-0000-4000-8000-000000000003',
-      'workflow_id': '10000000-0000-4000-8000-000000000003',
+      'workflow_id': '10000000-0000-4000-8000-000000000002',
+      'status': 'success',
+      'started_at': '2026-12-12T07:00:00Z',
+      'finished_at': '2026-12-12T07:00:01Z',
+      'steps': [_step('trigger', 'weather', 'rain_tomorrow'), _step('node_1', 'discord', 'send_message')],
+    },
+    {
+      'id': '20000000-0000-4000-8000-000000000004',
+      'workflow_id': '10000000-0000-4000-8000-000000000002',
       'status': 'failed',
-      'started_at': '2026-12-07T08:00:00Z',
-      'finished_at': '2026-12-07T08:00:02Z',
+      'started_at': '2026-12-11T07:00:00Z',
+      'finished_at': '2026-12-11T07:00:02Z',
       'steps': [
-        _step('trigger', 'weather', 'weather_condition'),
-        _step('node_1', 'gmail', 'send_mail', error: 'Accès Gmail expiré : reconnecte le service'),
+        _step('trigger', 'weather', 'rain_tomorrow'),
+        _step('node_1', 'discord', 'send_message', error: 'Discord a refusé le message : salon introuvable'),
       ],
     },
   ];
@@ -123,49 +108,24 @@ class FakeAreaApi extends AreaApi {
     'outputs': [],
   };
 
-  // Services, Actions et REActions de doc/product-scope.md.
+  // Même catalogue que le serveur (apps/server/src/services : weather.ts, discord.ts).
   static final _catalog = [
     {
-      'id': 'github',
-      'name': _text('GitHub', 'GitHub'),
-      'auth': 'oauth2',
-      'actions': [_node('new_issue', 'Nouvelle issue', 'New issue'), _node('new_push', 'Nouveau push', 'New push')],
-      'reactions': [_node('create_issue', 'Créer une issue', 'Create an issue')],
-    },
-    {
-      'id': 'gmail',
-      'name': _text('Gmail', 'Gmail'),
-      'auth': 'oauth2',
-      'actions': [_node('new_mail', 'Nouveau mail', 'New email')],
-      'reactions': [_node('send_mail', 'Envoyer un mail', 'Send an email')],
+      'id': 'weather',
+      'name': _text('Météo', 'Weather'),
+      'auth': 'api_key',
+      'actions': [
+        _node('rain_tomorrow', 'Pluie prévue demain', 'Rain forecast for tomorrow'),
+        _node('temp_above', "Température au-dessus d'un seuil", 'Temperature above a threshold'),
+      ],
+      'reactions': [_node('get_weather', 'Obtenir la météo', 'Get the weather')],
     },
     {
       'id': 'discord',
       'name': _text('Discord', 'Discord'),
       'auth': 'oauth2',
-      'actions': [_node('new_message', 'Nouveau message', 'New message')],
+      'actions': [_node('new_message', 'Nouveau message dans un salon', 'New message in a channel')],
       'reactions': [_node('send_message', 'Envoyer un message', 'Send a message')],
-    },
-    {
-      'id': 'google_calendar',
-      'name': _text('Google Agenda', 'Google Calendar'),
-      'auth': 'oauth2',
-      'actions': [_node('event_starting_soon', 'Événement bientôt', 'Event starting soon')],
-      'reactions': [_node('create_event', 'Créer un événement', 'Create an event')],
-    },
-    {
-      'id': 'spotify',
-      'name': _text('Spotify', 'Spotify'),
-      'auth': 'oauth2',
-      'actions': [_node('track_liked', 'Titre liké', 'Liked track')],
-      'reactions': [_node('add_to_playlist', 'Ajouter à une playlist', 'Add to a playlist')],
-    },
-    {
-      'id': 'weather',
-      'name': _text('Météo', 'Weather'),
-      'auth': 'api_key',
-      'actions': [_node('weather_condition', 'Condition météo', 'Weather condition')],
-      'reactions': [_node('get_weather', 'Lire la météo', 'Get the weather')],
     },
   ];
 

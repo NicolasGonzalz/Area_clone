@@ -52,6 +52,23 @@ mettre à jour `AreaColors` dans `lib/theme.dart`.
 | Services : catalogue, état, déconnexion | `GET /about.json`, `GET /connections`, `DELETE /connections/{service}` | Catalogue disponible (Météo, Discord), connexions pas encore implémentées |
 | Compte : email, serveur, langue, pages légales, déconnexion | `GET /me`, `POST /auth/logout` | Disponible |
 
+## Captures
+
+Prises sur l'émulateur Android 16 (écran 1080 × 2400) avec les données du faux serveur des tests, qui reprend le vrai
+catalogue (Météo, Discord). Pour les refaire : `flutter run --release -t test/screenshot_main.dart`.
+
+| Connexion | Inscription | Mes AREA |
+|---|---|---|
+| ![Connexion](docs/screenshots/01-connexion.png) | ![Inscription](docs/screenshots/02-inscription.png) | ![Mes AREA](docs/screenshots/03-workflows.png) |
+
+| Exécutions d'un workflow | Détail d'une exécution | Services |
+|---|---|---|
+| ![Exécutions](docs/screenshots/04-executions.png) | ![Détail](docs/screenshots/05-detail-execution.png) | ![Services](docs/screenshots/06-services.png) |
+
+| Paramètres | Paramètres, thème sombre | Mes AREA, thème sombre |
+|---|---|---|
+| ![Paramètres](docs/screenshots/07-parametres.png) | ![Paramètres sombre](docs/screenshots/08-parametres-sombre.png) | ![Mes AREA sombre](docs/screenshots/09-workflows-sombre.png) |
+
 Pas encore faits :
 
 - **Connexion Google (OIDC)** : attend `/auth/oidc/exchange` côté serveur (#89).
