@@ -1,21 +1,27 @@
 // Démo de bout en bout avec de vrais services. Le workflow est validé et enregistré par le code de l'api
-// (src/workflows : mêmes règles que POST /workflows, avec le vrai catalogue), puis activé comme le fera
-// POST /workflows/{id}/enable. Le script évite seulement le flux de connexion OAuth de Discord, pas encore prêt.
+// (src/workflows : mêmes règles que POST /workflows, avec le vrai catalogue), puis activé comme le fait
+// POST /workflows/{id}/enable. Le script évite seulement le passage par le navigateur de la connexion OAuth de
+// Discord : il enregistre la connexion lui-même, avec le serveur du salon de test, comme le ferait le retour OAuth.
+// Le worker vérifie avant chaque appel que le salon est sur ce serveur (#128).
 // Crée (ou recrée) dans la base de dev un workflow activé :
 //   Discord new_message dans le salon de test
 //   → condition : le message contient « météo »
 //   → then : get_weather (Paris) puis send_message « Il fait … °C à Paris … »
 // C'est le livrable du MVP (#93) : un déclencheur, une condition et deux réactions.
 //
-// Usage, depuis apps/server (base de dev migrée, DISCORD_BOT_TOKEN, DISCORD_TEST_CHANNEL_ID et OPENWEATHER_API_KEY dans .env) :
+// Usage, depuis apps/server (base de dev migrée ; DISCORD_BOT_TOKEN, DISCORD_TEST_CHANNEL_ID, OPENWEATHER_API_KEY et
+// TOKEN_ENCRYPTION_KEY dans .env) :
 //   npx tsx --env-file=.env test/manual/demo-workflow.ts           crée le workflow
 //   npx tsx --env-file=.env test/manual/demo-workflow.ts --status  affiche les derniers runs
 //   npx tsx --env-file=.env test/manual/demo-workflow.ts --remove  supprime l'utilisateur de démo et son workflow
 // Puis lancer le worker (npm run dev:worker) et écrire « météo ? » dans le salon.
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, pool } from "../../src/db/client.js";
-import { runs, runSteps, triggerStates, users, workflowNodes, workflows } from "../../src/db/schema.js";
+import { z } from "zod";
+import { runs, runSteps, serviceConnections, triggerStates, users, workflowNodes, workflows } from "../../src/db/schema.js";
+import { createDiscordClient } from "../../src/services/discord.js";
 import { services } from "../../src/services/registry.js";
+import { tokenCipherFromEnv } from "../../src/shared/token-cipher.js";
 import { createWorkflow } from "../../src/workflows/store.js";
 import type { WorkflowInput } from "../../src/workflows/types.js";
 import { validateWorkflow } from "../../src/workflows/validate.js";
@@ -64,6 +70,17 @@ if (mode === "--remove") {
     userId = user!.id;
   }
   await db.delete(workflows).where(eq(workflows.userId, userId)); // recrée proprement à chaque lancement
+
+  // Connexion Discord, comme au retour OAuth : le serveur (guild) est lu chez Discord, ici celui du salon de test.
+  // Le jeton de l'utilisateur ne sert pas aux appels (c'est le bot qui agit) : une valeur factice, chiffrée.
+  const channel = await createDiscordClient()(`/channels/${channelId}`, z.looseObject({ guild_id: z.string() }),
+    AbortSignal.timeout(10_000));
+  const connection = {
+    status: "active" as const, accessToken: tokenCipherFromEnv().encrypt("demo-sans-jeton"), refreshToken: null,
+    expiresAt: null, scopes: ["identify", "bot"], extra: { guild_id: channel.guild_id },
+  };
+  await db.insert(serviceConnections).values({ userId, service: "discord", ...connection })
+    .onConflictDoUpdate({ target: [serviceConnections.userId, serviceConnections.service], set: connection });
 
   const input: WorkflowInput = {
     name: WORKFLOW_NAME,
