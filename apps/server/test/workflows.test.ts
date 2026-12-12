@@ -343,7 +343,7 @@ describe("activer et désactiver (#37)", () => {
     expect((await enable(user.headers, id)).statusCode).toBe(200);
   });
 
-  it("refuse un déclencheur webhook, pas encore activable (422 trigger_not_supported), sans rien écrire", async () => {
+  it("refuse un déclencheur webhook sans adresse publique configurée (422 trigger_not_supported), sans rien écrire", async () => {
     const { headers } = await signedInUser();
     const { id } = (await create(headers, { ...sample, trigger: { service: "hook", type: "push", config: {} },
       steps: [echo("node_1", "x")], condition: undefined })).json();
