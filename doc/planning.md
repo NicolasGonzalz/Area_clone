@@ -57,7 +57,7 @@ soit retirée, et la décision est notée.
 | Risque | Effet | Ce que nous faisons |
 |---|---|---|
 | Le back concentre le chemin critique (moteur, auth, services) | Retard de la démo MVP | Deux personnes sur le back. Le web et le mobile avancent sur des données simulées tant que les routes n'existent pas. |
-| Routes du back utiles au mobile pas encore livrées (activation, historique, connexions aux services) | Écrans mobiles prêts mais non branchés au vrai serveur | Les écrans tournent sur un faux serveur au format du contrat (`FAKE_API=true`). Chaque écran est branché dès que sa route existe, sans changement d'interface. |
+| Routes du back utiles au mobile pas encore livrées (activation, historique, connexions aux services) | Écrans mobiles prêts mais non branchés au vrai serveur | Les écrans ont été écrits sur un faux serveur au format du contrat, qui sert maintenant aux tests. Chaque écran fonctionne dès que sa route existe, sans changement d'interface : la liste et l'activation des workflows marchent depuis le 12/12. |
 | Webhook GitHub injoignable en local | Pas de déclencheur GitHub en démo | Tunnel (Cloudflare Tunnel) et vidéo de secours. |
 | Applications Spotify et Google en mode test | Comptes à reconnecter, utilisateurs limités | Comptes de démo ajoutés à l'avance, reconnexion la veille. |
 | Vacances entre le MVP et le Final | Peu d'avancement | Dates du Final provisoires, à confirmer à la reprise. |
