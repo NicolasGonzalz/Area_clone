@@ -227,12 +227,23 @@ describe("échecs", () => {
 
   it("une vérification authorize refusée empêche l'appel au service", async () => {
     const { service, calls } = scripted(async () => ({ cursor: "1", occurrences: [] }));
-    await dueTrigger({ cursor: "5" });
+    const seed = await dueTrigger({ cursor: "5" });
     const { pollDue, logs } = poller([service], { authorize: async () => { throw new JobError("discord_channel_not_owned"); } });
 
     await pollDue();
     expect(calls).toEqual([]);
     expect(logs.join("\n")).toContain("discord_channel_not_owned");
+    // Refus qui ne se corrige pas seul : repollé dans 10 minutes, pas à l'intervalle (1 minute ici).
+    expect((await stateOf(seed))!.inSeconds).toBeGreaterThan(9 * 60);
+  });
+
+  it("une panne passagère est repollée à l'intervalle normal", async () => {
+    const { service } = scripted(async () => { throw new JobError("discord_unreachable"); });
+    const seed = await dueTrigger({ cursor: "5" });
+    await poller([service]).pollDue();
+    const { inSeconds } = (await stateOf(seed))!;
+    expect(inSeconds).toBeGreaterThan(50);
+    expect(inSeconds).toBeLessThan(70);
   });
 
   it("n'écrit rien si le curseur a changé pendant le poll", async () => {
