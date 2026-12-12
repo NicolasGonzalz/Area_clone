@@ -1,5 +1,5 @@
 // Fournisseurs OAuth2 des services connectables (#25) : où envoyer l'utilisateur, où échanger le code.
-// Ajouter un service (ex. GitHub, #90) : écrire son OAuthProvider ici, le lire dans providersFromEnv,
+// Ajouter un service : écrire son OAuthProvider ici, le lire dans providersFromEnv,
 // et déclarer l'adresse de retour `<WEB_URL>/api/connections/<service>/callback` chez le fournisseur.
 import { z } from "zod";
 
@@ -39,14 +39,38 @@ export function discordProvider(clientId: string, clientSecret: string): OAuthPr
   };
 }
 
+/**
+ * GitHub (OAuth App) : le jeton de l'utilisateur sert à tous les appels. `repo` pour lire et créer des issues, y
+ * compris sur un dépôt privé ; `admin:repo_hook` pour créer et supprimer le webhook des déclencheurs.
+ * Le jeton d'une OAuth App GitHub n'expire pas : pas de refresh token.
+ */
+export function githubProvider(clientId: string, clientSecret: string): OAuthProvider {
+  return {
+    service: "github",
+    authorizeUrl: "https://github.com/login/oauth/authorize",
+    tokenUrl: "https://github.com/login/oauth/access_token",
+    scopes: ["repo", "admin:repo_hook"],
+    clientId,
+    clientSecret,
+  };
+}
+
+/** Les identifiants d'un fournisseur dans l'environnement, ou null. Un seul des deux est une erreur de configuration. */
+function credentialsFromEnv(prefix: string): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env[`${prefix}_CLIENT_ID`];
+  const clientSecret = process.env[`${prefix}_CLIENT_SECRET`];
+  if (Boolean(clientId) !== Boolean(clientSecret)) {
+    throw new Error(`${prefix}_CLIENT_ID et ${prefix}_CLIENT_SECRET vont ensemble : renseigne les deux, ou aucun`);
+  }
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
 /** Les fournisseurs dont les identifiants sont dans l'environnement. Sans eux, le service ne se connecte pas (404). */
 export function providersFromEnv(): OAuthProvider[] {
   const providers: OAuthProvider[] = [];
-  const { DISCORD_CLIENT_ID: clientId, DISCORD_CLIENT_SECRET: clientSecret } = process.env;
-  // Un seul des deux : c'est une erreur de configuration, pas un choix.
-  if (Boolean(clientId) !== Boolean(clientSecret)) {
-    throw new Error("DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET vont ensemble : renseigne les deux, ou aucun");
-  }
-  if (clientId && clientSecret) providers.push(discordProvider(clientId, clientSecret));
+  const discord = credentialsFromEnv("DISCORD");
+  if (discord) providers.push(discordProvider(discord.clientId, discord.clientSecret));
+  const github = credentialsFromEnv("GITHUB");
+  if (github) providers.push(githubProvider(github.clientId, github.clientSecret));
   return providers;
 }
