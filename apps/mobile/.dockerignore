@@ -1,0 +1,10 @@
+# Fichiers locaux ou générés : jamais envoyés au build Docker.
+build/
+.dart_tool/
+.idea/
+*.iml
+.flutter-plugins-dependencies
+android/.gradle/
+android/local.properties
+android/app/.cxx/
+test/
