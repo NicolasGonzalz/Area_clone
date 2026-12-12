@@ -1,11 +1,14 @@
 // Moteur d'exécution sur le vrai Postgres, avec le service de test : chaîne, condition, échecs, historique.
+import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, pool } from "../src/db/client.js";
 import { jobs, runs, runSteps, serviceConnections, workflowNodes, workflows } from "../src/db/schema.js";
+import { connectionCredentials } from "../src/engine/credentials.js";
 import { createJobHandler, type EngineOptions } from "../src/engine/run.js";
 import type { CallContext, Credentials, Reaction, Service } from "../src/services/types.js";
+import { createTokenCipher } from "../src/shared/token-cipher.js";
 import { JobError } from "../src/worker/errors.js";
 import { processNextJob } from "../src/worker/jobs.js";
 import { seedWorkflow, type SeededWorkflow } from "./helpers/seed.js";
@@ -214,22 +217,64 @@ describe("services, identifiants et vérifications", () => {
     return { service, seen };
   }
 
-  it("passe à un service OAuth2 le jeton de la connexion active de l'utilisateur", async () => {
-    const { service, seen } = probeService();
-    const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
-    await db.insert(serviceConnections).values({ userId: seed.userId, service: "probe", accessToken: "jeton-de-test", scopes: [] });
+  const cipher = createTokenCipher({ id: "test", key: randomBytes(32) });
+  /** L'utilisateur n'a pas connecté le service : le service reçoit null. */
+  const noConnection = async () => null;
 
-    await run(seed, {}, { registry: [service] });
+  it("passe à un service OAuth2 le jeton déchiffré de la connexion active de l'utilisateur", async () => {
+    const { service, seen } = probeService({ result: "ok" });
+    const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
+    const stored = cipher.encrypt("jeton-de-test");
+    await db.insert(serviceConnections).values({ userId: seed.userId, service: "probe", accessToken: stored, scopes: [] });
+
+    const { job, run: runRow, steps } = await run(seed, {}, { registry: [service], credentialsFor: connectionCredentials(cipher) });
     expect(seen).toEqual([{ accessToken: "jeton-de-test" }]);
+    expect(job.status).toBe("done");
+    // Le service a bien reçu le jeton ; il ne recopie rien de lui dans sa sortie (sortie choisie : « ok »).
+    // Ni le jeton en clair ni sa forme chiffrée ne sont écrits dans le job, le run ou ses étapes.
+    const written = JSON.stringify({ job, runRow, steps });
+    expect(written).not.toContain("jeton-de-test");
+    expect(written).not.toContain(stored);
   });
 
-  it("passe null sans connexion active, et pour un service à clé globale", async () => {
+  it("ne lit ni ne déchiffre le jeton d'un service qui ne s'en sert pas (Discord agit par son bot)", async () => {
+    const { service, seen } = probeService({ result: "ok" });
+    const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
+    const other = createTokenCipher({ id: "autre", key: randomBytes(32) });
+    // Jeton illisible avec la clé du worker : il ne doit même pas être déchiffré.
+    await db.insert(serviceConnections).values({ userId: seed.userId, service: "probe", accessToken: other.encrypt("x"), scopes: [] });
+    const { job } = await run(seed, {}, { registry: [{ ...service, usesUserToken: false }], credentialsFor: connectionCredentials(cipher) });
+    expect(job.status).toBe("done");
+    expect(seen).toEqual([null]);
+  });
+
+  it("passe null sans connexion active", async () => {
     const { service, seen } = probeService();
     const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
-    await db.insert(serviceConnections).values({ userId: seed.userId, service: "probe", accessToken: "révoqué", scopes: [], status: "revoked" });
+    await db.insert(serviceConnections)
+      .values({ userId: seed.userId, service: "probe", accessToken: cipher.encrypt("révoqué"), scopes: [], status: "revoked" });
 
-    await run(seed, {}, { registry: [service] });
+    await run(seed, {}, { registry: [service], credentialsFor: connectionCredentials(cipher) });
     expect(seen).toEqual([null]);
+  });
+
+  it("un jeton illisible (clé inconnue, valeur modifiée) fait échouer avec credentials_unreadable, sans appel", async () => {
+    const { service, seen } = probeService();
+    const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
+    const other = createTokenCipher({ id: "autre", key: randomBytes(32) });
+    await db.insert(serviceConnections).values({ userId: seed.userId, service: "probe", accessToken: other.encrypt("x"), scopes: [] });
+
+    const { job, steps } = await run(seed, {}, { registry: [service], credentialsFor: connectionCredentials(cipher) });
+    expect(job.error).toBe("credentials_unreadable");
+    expect(steps[0]!.error).toBe("credentials_unreadable");
+    expect(seen).toEqual([]);
+  });
+
+  it("sans lecture des connexions branchée, un service OAuth2 échoue (credentials_not_configured) au lieu d'être appelé sans jeton", async () => {
+    const { service, seen } = probeService();
+    const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
+    expect((await run(seed, {}, { registry: [service] })).job.error).toBe("credentials_not_configured");
+    expect(seen).toEqual([]);
   });
 
   it("la vérification authorize peut refuser un appel, qui n'a alors pas lieu", async () => {
@@ -246,13 +291,13 @@ describe("services, identifiants et vérifications", () => {
   it("refuse une sortie qui n'est pas un objet de valeurs simples (invalid_output)", async () => {
     const { service } = probeService({ nested: { a: 1 } });
     const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
-    expect((await run(seed, {}, { registry: [service] })).job.error).toBe("invalid_output");
+    expect((await run(seed, {}, { registry: [service], credentialsFor: noConnection })).job.error).toBe("invalid_output");
   });
 
   it("retire le caractère NUL des sorties avant de les enregistrer", async () => {
     const { service } = probeService({ text: "a\u0000b" });
     const seed = await workflowWith([{ key: "node_1", service: "probe", type: "probe", config: {} }]);
-    const { job, steps } = await run(seed, {}, { registry: [service] });
+    const { job, steps } = await run(seed, {}, { registry: [service], credentialsFor: noConnection });
     expect(job.status).toBe("done");
     expect(steps[0]!.output).toEqual({ text: "ab" });
   });
