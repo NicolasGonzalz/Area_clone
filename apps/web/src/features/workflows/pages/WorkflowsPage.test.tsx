@@ -64,6 +64,27 @@ describe('WorkflowsPage', () => {
     expect(enabledId).toBe(workflow.id)
   })
 
+  it("explique pourquoi le serveur refuse d'activer une AREA", async () => {
+    server.use(
+      http.get(workflowsUrl, () => HttpResponse.json([{ ...workflow, enabled: false }])),
+      http.post('*/api/workflows/:id/enable', () =>
+        HttpResponse.json(
+          { error: 'service_not_connected', message: 'dev', details: [{ path: 'steps[0].service', message: 'dev' }] },
+          { status: 422 },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    renderRoute('/workflows')
+    const toggle = await screen.findByRole('switch', { name: 'Activer « Mail vers Discord »' })
+    await user.click(toggle)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Impossible de changer l'état de « Mail vers Discord » : Connecte d'abord les services utilisés par cette AREA, dans Services.",
+    )
+    expect(toggle).not.toBeChecked()
+  })
+
   it("signale un service dont l'accès est révoqué", async () => {
     server.use(
       http.get(workflowsUrl, () => HttpResponse.json([])),
