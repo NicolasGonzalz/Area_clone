@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -83,6 +83,8 @@ paths:
       description: |
         Envoie un mail de confirmation. Le compte ne peut pas se connecter avant confirmation.
         L'acceptation des conditions d'utilisation est obligatoire et enregistrée avec sa date et sa version.
+
+        **Limite** : 5 requêtes par 15 minutes et par adresse IP, puis 429 avec `Retry-After`.
       security: []
       requestBody:
         required: true
@@ -105,6 +107,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /auth/verify-email:
     post:
@@ -138,6 +142,8 @@ paths:
       description: |
         Pour le client web. Pose le cookie de session ; le jeton n'apparaît jamais dans la réponse,
         il reste donc hors de portée du JavaScript de la page. Le mobile utilise `/auth/token`.
+
+        **Limite** : 10 requêtes par minute et par adresse IP, puis 429 avec `Retry-After`.
       security: []
       requestBody:
         required: true
@@ -161,13 +167,18 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /auth/token:
     post:
       tags: [auth]
       operationId: createToken
       summary: Connexion mobile par email et mot de passe (jeton)
-      description: "Pour le client mobile. Le jeton est à envoyer en `Authorization: Bearer`."
+      description: |
+        Pour le client mobile. Le jeton est à envoyer en `Authorization: Bearer`.
+
+        **Limite** : 10 requêtes par minute et par adresse IP, puis 429 avec `Retry-After`.
       security: []
       requestBody:
         required: true
@@ -192,6 +203,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /auth/logout:
     post:
@@ -817,6 +830,17 @@ components:
             $ref: "#/components/schemas/Error"
     Unprocessable:
       description: Requête bien formée mais refusée (référence inconnue, service non connecté, jeton expiré…). Le détail est dans `details`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooManyRequests:
+      description: Trop de tentatives depuis cette adresse IP (`too_many_requests`). Réessayer après `Retry-After` secondes.
+      headers:
+        Retry-After:
+          description: Secondes à attendre avant de réessayer.
+          schema:
+            type: integer
       content:
         application/json:
           schema:
