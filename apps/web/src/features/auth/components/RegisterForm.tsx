@@ -8,6 +8,7 @@ import Button from '../../../shared/ui/Button'
 import Checkbox from '../../../shared/ui/Checkbox'
 import { ApiError } from '../../../shared/api/client'
 import { apiErrorMessage, fieldErrors } from '../../../shared/api/errorMessage'
+import { useRetryBlock } from '../../../shared/lib/useRetryBlock'
 import { paths } from '../../../app/paths'
 import { useRegister } from '../api/useRegister'
 import styles from './RegisterForm.module.css'
@@ -29,16 +30,20 @@ export default function RegisterForm({ acceptedTerms, onAcceptedTermsChange }: P
   const { t } = useTranslation()
   const registerMutation = useRegister()
   const [password, setPassword] = useState('')
+  const { isBlocked, blockAfter } = useRetryBlock()
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (registerMutation.isPending) return
     const data = new FormData(event.currentTarget)
-    registerMutation.mutate({
-      email: String(data.get('email')),
-      password: String(data.get('password')),
-      accepted_terms: true,
-    })
+    registerMutation.mutate(
+      {
+        email: String(data.get('email')),
+        password: String(data.get('password')),
+        accepted_terms: true,
+      },
+      { onError: blockAfter },
+    )
   }
 
   if (registerMutation.isSuccess) {
@@ -93,7 +98,7 @@ export default function RegisterForm({ acceptedTerms, onAcceptedTermsChange }: P
           </>
         }
       />
-      <Button type="submit" isPending={registerMutation.isPending}>
+      <Button type="submit" isPending={registerMutation.isPending} isDisabled={isBlocked}>
         {t('auth.register.submit')}
       </Button>
     </Form>

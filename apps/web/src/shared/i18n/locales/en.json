@@ -79,6 +79,7 @@
     "network": "Cannot reach the server. Check your connection and try again.",
     "tooManyRequests": "Too many attempts. Try again in a moment.",
     "tooManyRequestsIn": "Too many attempts. Try again in {{seconds}} s.",
+    "tooManyRequestsInMinutes": "Too many attempts. Try again in {{minutes}} min.",
     "unknown": "Something went wrong. Try again.",
     "codes": {
       "invalid_request": "Some fields are not valid. Check them and try again.",

@@ -79,6 +79,7 @@
     "network": "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.",
     "tooManyRequests": "Trop de tentatives. Réessaie dans quelques instants.",
     "tooManyRequestsIn": "Trop de tentatives. Réessaie dans {{seconds}} s.",
+    "tooManyRequestsInMinutes": "Trop de tentatives. Réessaie dans {{minutes}} min.",
     "unknown": "Une erreur est survenue. Réessaie.",
     "codes": {
       "invalid_request": "Certains champs ne sont pas valides. Vérifie-les et réessaie.",

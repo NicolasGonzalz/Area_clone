@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Form } from 'react-aria-components'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +7,7 @@ import TextField from '../../../shared/ui/TextField'
 import Button from '../../../shared/ui/Button'
 import { ApiError } from '../../../shared/api/client'
 import { apiErrorMessage, fieldErrors } from '../../../shared/api/errorMessage'
+import { useRetryBlock } from '../../../shared/lib/useRetryBlock'
 import { paths } from '../../../app/paths'
 import { useLogin } from '../api/useLogin'
 import styles from './LoginForm.module.css'
@@ -22,12 +22,7 @@ export default function LoginForm() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const loginMutation = useLogin()
-  const [isBlocked, setBlocked] = useState(false)
-
-  const blockFor = (seconds: number) => {
-    setBlocked(true)
-    setTimeout(() => setBlocked(false), seconds * 1000)
-  }
+  const { isBlocked, blockAfter } = useRetryBlock()
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -37,9 +32,7 @@ export default function LoginForm() {
       { email: String(data.get('email')), password: String(data.get('password')) },
       {
         onSuccess: () => navigate(paths.workflows),
-        onError: (error) => {
-          if (error instanceof ApiError && error.status === 429 && error.retryAfter) blockFor(error.retryAfter)
-        },
+        onError: blockAfter,
       },
     )
   }

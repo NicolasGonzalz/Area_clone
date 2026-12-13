@@ -69,6 +69,14 @@ describe('RegisterPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('déjà utilisé')
   })
 
+  it('bloque le bouton après trop de tentatives', async () => {
+    server.use(http.post(registerUrl, () => new HttpResponse(null, { status: 429, headers: { 'Retry-After': '45' } })))
+    renderRoute('/register')
+    await fillForm()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Réessaie dans 45 s.')
+    expect(screen.getByRole('button', { name: 'Créer mon compte' })).toBeDisabled()
+  })
+
   it('distingue un serveur injoignable', async () => {
     server.use(http.post(registerUrl, () => HttpResponse.error()))
     renderRoute('/register')
