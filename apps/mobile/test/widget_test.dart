@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:area_mobile/data/api.dart';
+import 'package:area_mobile/data/google_login.dart';
 import 'package:area_mobile/data/server_check.dart';
 import 'package:area_mobile/data/validation.dart';
 import 'package:area_mobile/main.dart';
@@ -236,5 +237,79 @@ void main() {
       final web = File('../web/src/shared/legal/$language.json').readAsStringSync();
       expect(jsonDecode(mobile), jsonDecode(web), reason: 'recopier apps/web/src/shared/legal/$language.json');
     }
+  });
+
+  testWidgets('le compteur d\'actifs suit l\'interrupteur', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'session_token': 'fake-token'});
+    await pumpApp(tester);
+    expect(find.text('4 workflows · 2 active'), findsOneWidget);
+
+    final toggle = find.descendant(
+      of: find.ancestor(of: find.text('Canicule sur Discord'), matching: find.byType(AreaCard)),
+      matching: find.byType(Switch),
+    );
+    await tapVisible(tester, toggle);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('4 workflows · 3 active'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('4 workflows · 3 active'), findsOneWidget);
+  });
+
+  group('connexion Google (PKCE)', () {
+    test('le défi est le SHA-256 du secret en base64url, sans « = »', () {
+      // Valeur calculée à part : base64.urlsafe_b64encode(hashlib.sha256(verifier).digest()) en Python.
+      expect(
+        GoogleLogin.codeChallenge('dBjftJeZ4CVP-mJPoKvWm1ufh5stq4CqIA3Pi0yiI2M'),
+        'AAihgVvKx23omsjOyAPmq51MvSifbOoHkcjfW-VGnq0',
+      );
+      expect(GoogleLogin.randomToken(64), matches(RegExp(r'^[A-Za-z0-9._~-]{64}$')));
+    });
+
+    test('échange le code reçu avec le secret et obtient une session', () async {
+      final api = FakeAreaApi();
+      final login = GoogleLogin(api, (url) async {
+        final state = Uri.parse(url).queryParameters['state'];
+        return 'area://auth/callback?code=code-google&state=$state';
+      });
+
+      expect((await login.signIn()).token, 'fake-token');
+    });
+
+    test('refuse un retour dont le state ne correspond pas à la demande', () async {
+      final login = GoogleLogin(FakeAreaApi(), (url) async => 'area://auth/callback?code=code-google&state=autre');
+
+      await expectLater(login.signIn(), throwsA(isA<ApiException>().having((e) => e.code, 'code', 'invalid_state')));
+    });
+
+    test('transmet l\'erreur renvoyée par le serveur', () async {
+      final login = GoogleLogin(FakeAreaApi(), (url) async => 'area://auth/callback?error=email_taken&state=x');
+
+      await expectLater(login.signIn(), throwsA(isA<ApiException>().having((e) => e.code, 'code', 'email_taken')));
+    });
+
+    test('demande l\'URL Google en client mobile avec le défi PKCE', () async {
+      late http.Request sent;
+      final api = HttpAreaApi(
+        'http://area.test',
+        client: MockClient((request) async {
+          sent = request;
+          return http.Response(jsonEncode({'url': 'https://accounts.google.com/o/oauth2/auth'}), 200);
+        }),
+      );
+
+      await api.googleAuthorizeUrl(codeChallenge: 'c' * 43, state: 's', acceptedTerms: true);
+
+      expect(sent.url.path, '/auth/oidc/google/authorize');
+      expect(sent.url.queryParameters, {
+        'client': 'mobile',
+        'code_challenge': 'c' * 43,
+        'client_state': 's',
+        'accepted_terms': 'true',
+      });
+    });
   });
 }
