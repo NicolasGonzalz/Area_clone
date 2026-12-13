@@ -227,7 +227,16 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Supprimer son compte
+         * @description Supprime définitivement le compte et toutes ses données : workflows, historique, connexions aux
+         *     services (jetons compris) et sessions, sur tous les appareils. Les webhooks créés chez les services
+         *     (GitHub) sont supprimés avec le jeton de l'utilisateur, lu avant la suppression. Web : le cookie de
+         *     session est effacé. Les autorisations données chez les services eux-mêmes restent visibles dans leurs
+         *     réglages (bot Discord sur le serveur, application autorisée sur GitHub) : AREA ne garde plus aucun
+         *     jeton pour s'en servir.
+         */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1073,6 +1082,27 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compte supprimé. */
+            204: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SessionCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listConnections: {
