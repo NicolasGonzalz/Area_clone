@@ -7,6 +7,7 @@ export const paths = {
   workflows: '/workflows',
   workflowNew: '/workflows/new',
   workflowEdit: (id: string) => `/workflows/${id}/edit`,
+  workflowRuns: (id: string) => `/workflows/${id}/runs`,
   services: '/services',
   settings: '/settings',
   legalNotice: '/legal-notice',
