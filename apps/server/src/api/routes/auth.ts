@@ -55,7 +55,8 @@ async function logIn({ email, password }: Credentials): Promise<{ token: string;
 
 /** Routes publiques (`security: []` dans le contrat). */
 export function registerAuthRoutes(app: FastifyInstance, config: AppConfig): void {
-  app.post<{ Body: Credentials }>("/auth/register", { schema: operationSchema("register") }, async (request, reply) => {
+  app.post<{ Body: Credentials }>("/auth/register",
+    { schema: operationSchema("register"), config: { rateLimit: config.authRateLimits.register } }, async (request, reply) => {
     const passwordHash = await hashPassword(request.body.password); // lent : hors de la transaction
     // Compte, jeton et mail réussissent ensemble : si le mail ne part pas, aucun compte n'est créé.
     const user = await db.transaction(async (tx) => {
@@ -84,13 +85,15 @@ export function registerAuthRoutes(app: FastifyInstance, config: AppConfig): voi
   });
 
   // Web : le jeton part dans un cookie HttpOnly, jamais dans le corps (inaccessible au JavaScript de la page).
-  app.post<{ Body: Credentials }>("/auth/login", { schema: operationSchema("login") }, async (request, reply: FastifyReply) => {
+  app.post<{ Body: Credentials }>("/auth/login",
+    { schema: operationSchema("login"), config: { rateLimit: config.authRateLimits.login } }, async (request, reply: FastifyReply) => {
     const session = await logIn(request.body);
     return reply.setCookie(SESSION_COOKIE, session.token, { ...COOKIE_OPTIONS, expires: session.expiresAt }).code(204).send();
   });
 
   // Mobile : le jeton est renvoyé, l'application le garde et l'envoie en `Authorization: Bearer`.
-  app.post<{ Body: Credentials }>("/auth/token", { schema: operationSchema("createToken") }, async (request) => {
+  app.post<{ Body: Credentials }>("/auth/token",
+    { schema: operationSchema("createToken"), config: { rateLimit: config.authRateLimits.token } }, async (request) => {
     const session = await logIn(request.body);
     return { token: session.token, expires_at: session.expiresAt.toISOString() };
   });

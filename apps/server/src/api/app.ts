@@ -12,6 +12,7 @@ import { webhookSetup } from "./webhook-setup.js";
 import { createAuthenticate } from "./authenticate.js";
 import { openapiDocument } from "./contract.js";
 import { registerErrorHandlers } from "./errors.js";
+import { type AuthRateLimits, registerRateLimit } from "./rate-limits.js";
 import { validatorCompiler } from "./validation.js";
 import { registerHealthRoutes } from "./routes/health.js";
 import { registerCatalogRoutes } from "./routes/catalog.js";
@@ -29,6 +30,7 @@ export type AppConfig = {
   oauthProviders: OAuthProvider[]; // services connectables par OAuth2 (ceux dont les identifiants sont configurés)
   tokenCipher: TokenCipher; // chiffre les jetons OAuth avant de les stocker
   google: GoogleClient | null; // login « Se connecter avec Google », null s'il n'est pas configuré
+  authRateLimits: AuthRateLimits; // limites de débit de login, token et register (AUTH_RATE_LIMITS en prod)
   fetch?: typeof fetch; // appels aux fournisseurs OAuth2, remplacé dans les tests
   discordChannel?: DiscordChannelCheck; // salon Discord sur le serveur de l'utilisateur (#128), remplacé dans les tests
   publicApiUrl?: string | null; // adresse de l'api vue d'Internet, pour les webhooks ; null : pas de déclencheur webhook
@@ -36,10 +38,13 @@ export type AppConfig = {
 };
 
 export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
-  const app = Fastify({ logger: true });
+  // L'adresse du client derrière le proxy du web (nginx, X-Forwarded-For), pour les limites de débit. On ne croit
+  // cet en-tête que d'une adresse locale ou privée (le réseau Docker) : l'api ne doit pas être exposée telle quelle.
+  const app = Fastify({ logger: true, trustProxy: "loopback, uniquelocal" });
   app.setValidatorCompiler(validatorCompiler);
   registerErrorHandlers(app);
   await app.register(cookie);
+  await registerRateLimit(app);
 
   // Documentation navigable du contrat.
   await app.register(scalar, { routePrefix: "/docs", configuration: { content: openapiDocument } });
