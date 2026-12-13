@@ -12,6 +12,10 @@ import type { AppConfig } from "../app.js";
 import { SESSION_COOKIE, sessionOf } from "../authenticate.js";
 import { operationSchema } from "../contract.js";
 import { ApiError } from "../errors.js";
+import { webhookSetup } from "../webhook-setup.js";
+import { deleteAccount, servicesWithWebhooks } from "../../auth/account.js";
+import type { Credentials as ServiceCredentials } from "../../services/types.js";
+import { unsubscribeAll } from "../../triggers/subscribe.js";
 
 // Corps déjà validés par le contrat (RegisterInput, Credentials, VerifyEmail).
 type Credentials = { email: string; password: string };
@@ -97,7 +101,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: AppConfig): voi
 }
 
 /** Routes protégées : à enregistrer dans le contexte qui contrôle la session (voir app.ts). */
-export function registerSessionRoutes(app: FastifyInstance): void {
+export function registerSessionRoutes(app: FastifyInstance, config: AppConfig): void {
   app.post("/auth/logout", { schema: operationSchema("logout") }, async (request, reply) => {
     await deleteSession(db, sessionOf(request).token);
     return reply.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS).code(204).send();
@@ -107,5 +111,29 @@ export function registerSessionRoutes(app: FastifyInstance): void {
     const [user] = await db.select().from(users).where(eq(users.id, sessionOf(request).userId));
     if (!user) throw new Error("Session valide sans utilisateur"); // impossible : la cascade supprime ses sessions
     return toUser(user);
+  });
+
+  app.delete("/me", { schema: operationSchema("deleteMe") }, async (request, reply) => {
+    const { userId } = sessionOf(request);
+    const setup = webhookSetup(config);
+    // Les jetons sont lus AVANT la suppression : ils servent ensuite à retirer les webhooks chez les services.
+    const credentials = new Map<string, ServiceCredentials>();
+    for (const id of await servicesWithWebhooks(db, userId)) {
+      const service = config.services.find((candidate) => candidate.id === id);
+      if (!service) continue;
+      try {
+        credentials.set(id, await setup.credentialsFor(userId, service));
+      } catch {
+        credentials.set(id, null); // jeton illisible : le compte est supprimé quand même, le webhook restera
+      }
+    }
+
+    const removed = await db.transaction((tx) => deleteAccount(tx, userId));
+    if (removed && removed.length > 0) {
+      await unsubscribeAll({ ...setup, credentialsFor: async (_owner, service) => credentials.get(service.id) ?? null },
+        userId, removed, (message) => request.log.warn(message));
+    }
+    // Déjà supprimé par une requête simultanée : le résultat voulu est atteint, même réponse.
+    return reply.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS).code(204).send();
   });
 }
