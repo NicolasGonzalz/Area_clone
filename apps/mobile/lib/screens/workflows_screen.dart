@@ -29,22 +29,32 @@ class WorkflowsScreen extends StatelessWidget {
       },
       builder: (context, data, reload) {
         final (workflows, catalog) = data;
-        final active = workflows.where((w) => w.enabled).length;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-          children: [
-            PageHeader(
-              title: t.tabWorkflows,
-              subtitle: workflows.isEmpty ? null : t.workflowsSummary(workflows.length, active),
-            ),
-            const SizedBox(height: 24),
-            if (workflows.isEmpty)
-              Text(t.workflowsEmpty, style: TextStyle(fontSize: 16, color: context.colors.textMuted)),
-            for (final workflow in workflows) ...[
-              _WorkflowCard(key: ValueKey(workflow.id), workflow: workflow, catalog: catalog),
-              const SizedBox(height: 12),
-            ],
-          ],
+        // StatefulBuilder : le compteur « actifs » suit les interrupteurs sans recharger la liste.
+        return StatefulBuilder(
+          builder: (context, setList) {
+            final active = workflows.where((w) => w.enabled).length;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+              children: [
+                PageHeader(
+                  title: t.tabWorkflows,
+                  subtitle: workflows.isEmpty ? null : t.workflowsSummary(workflows.length, active),
+                ),
+                const SizedBox(height: 24),
+                if (workflows.isEmpty)
+                  Text(t.workflowsEmpty, style: TextStyle(fontSize: 16, color: context.colors.textMuted)),
+                for (final workflow in workflows) ...[
+                  _WorkflowCard(
+                    key: ValueKey(workflow.id),
+                    workflow: workflow,
+                    catalog: catalog,
+                    onChanged: (updated) => setList(() => workflows[workflows.indexOf(workflow)] = updated),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            );
+          },
         );
       },
     );
@@ -52,10 +62,13 @@ class WorkflowsScreen extends StatelessWidget {
 }
 
 class _WorkflowCard extends StatefulWidget {
-  const _WorkflowCard({super.key, required this.workflow, required this.catalog});
+  const _WorkflowCard({super.key, required this.workflow, required this.catalog, required this.onChanged});
 
   final WorkflowSummary workflow;
   final List<CatalogService> catalog;
+
+  /// Nouvel état renvoyé par le serveur après activer / désactiver.
+  final ValueChanged<WorkflowSummary> onChanged;
 
   @override
   State<_WorkflowCard> createState() => _WorkflowCardState();
@@ -75,7 +88,9 @@ class _WorkflowCardState extends State<_WorkflowCard> {
     setState(() => _saving = true);
     try {
       final updated = await AppScope.of(context).api!.setEnabled(_workflow.id, enabled);
-      if (mounted) setState(() => _workflow = updated);
+      if (!mounted) return;
+      setState(() => _workflow = updated);
+      widget.onChanged(updated);
     } catch (error) {
       if (mounted) showError(context, error); // l'interrupteur garde son ancienne position
     } finally {
@@ -88,10 +103,6 @@ class _WorkflowCardState extends State<_WorkflowCard> {
     final t = AppLocalizations.of(context)!;
     final colors = context.colors;
     final language = Localizations.localeOf(context).languageCode;
-    final service = widget.catalog.where((s) => s.id == _workflow.triggerService).firstOrNull;
-    final action = service?.actions.where((a) => a.type == _workflow.triggerType).firstOrNull;
-    final serviceName = service?.name.of(language) ?? _workflow.triggerService;
-    final actionName = action?.name.of(language) ?? _workflow.triggerType;
     final label = TextStyle(fontSize: 14, color: colors.textMuted);
 
     return AreaCard(
@@ -109,7 +120,10 @@ class _WorkflowCardState extends State<_WorkflowCard> {
                 ),
                 const SizedBox(height: 8),
                 Text(t.workflowTriggerLabel, style: label),
-                Text('$serviceName · $actionName', style: TextStyle(color: colors.text)),
+                Text(
+                  nodeLabel(widget.catalog, _workflow.triggerService, _workflow.triggerType, language),
+                  style: TextStyle(color: colors.text),
+                ),
                 if (!_workflow.enabled) ...[const SizedBox(height: 8), StatusBadge.neutral(t.workflowPaused)],
               ],
             ),
@@ -117,7 +131,7 @@ class _WorkflowCardState extends State<_WorkflowCard> {
           const SizedBox(width: 12),
           Column(
             children: [
-              Text(t.workflowActiveLabel, style: label),
+              Text(_workflow.enabled ? t.workflowOn : t.workflowOff, style: label),
               // L'interrupteur seul ne dit pas ce qu'il active : TalkBack lit « Activer <nom> ».
               Semantics(
                 label: t.workflowEnableLabel(_workflow.name),
