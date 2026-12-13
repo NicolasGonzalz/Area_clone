@@ -259,6 +259,43 @@ void main() {
     expect(find.text('4 workflows · 3 active'), findsOneWidget);
   });
 
+  group('trop de tentatives (429)', () {
+    testWidgets('bloque le bouton pendant le délai donné par le serveur, puis le rend', (tester) async {
+      await pumpApp(tester);
+      await tester.enterText(find.byType(TextField).at(1), 'bloque@example.com');
+      await tester.enterText(find.byType(TextField).at(2), 'motdepasse-demo');
+      await tapVisible(tester, find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Too many attempts. Try again in 2 min.'), findsOneWidget);
+      final button = find.widgetWithText(FilledButton, 'Sign in');
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+      await tester.pump(const Duration(seconds: 91)); // jamais bloqué définitivement
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    });
+
+    test('lit le délai dans l\'en-tête Retry-After', () async {
+      final api = HttpAreaApi(
+        'http://area.test',
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode({'error': 'too_many_requests', 'message': '...'}),
+            429,
+            headers: {'retry-after': '42'},
+          ),
+        ),
+      );
+
+      await expectLater(
+        api.login('lea@example.com', 'motdepasse-long'),
+        throwsA(
+          isA<ApiException>().having((e) => e.status, 'status', 429).having((e) => e.retryAfter, 'retryAfter', 42),
+        ),
+      );
+    });
+  });
+
   group('connexion Google (PKCE)', () {
     test('le défi est le SHA-256 du secret en base64url, sans « = »', () {
       // Valeur calculée à part : base64.urlsafe_b64encode(hashlib.sha256(verifier).digest()) en Python.

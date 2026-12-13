@@ -49,6 +49,9 @@
   "errorGoogleNotConfigured": "Google sign-in is not enabled on this server.",
   "errorNotFound": "Not found: it may have been deleted.",
   "errorUnknown": "Something went wrong. Try again.",
+  "errorTooManyRequests": "Too many attempts. Try again in a moment.",
+  "errorTooManyRequestsIn": "Too many attempts. Try again in {seconds} s.",
+  "errorTooManyRequestsInMinutes": "Too many attempts. Try again in {minutes} min.",
   "retry": "Try again",
   "loading": "Loading…",
   "cancel": "Cancel",
@@ -162,5 +165,19 @@
       }
     }
   },
-  "accountServer": "Server"
+  "accountServer": "Server",
+  "@errorTooManyRequestsIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@errorTooManyRequestsInMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  }
 }

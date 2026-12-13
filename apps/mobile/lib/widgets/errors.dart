@@ -7,6 +7,11 @@ import '../l10n/app_localizations.dart';
 /// Message lisible pour une erreur du serveur. Les codes viennent du contrat (schéma Error).
 String errorMessage(AppLocalizations t, Object error) {
   if (error is! ApiException) return t.errorUnknown;
+  if (error.status == 429) {
+    final seconds = error.retryAfter;
+    if (seconds == null) return t.errorTooManyRequests;
+    return seconds < 60 ? t.errorTooManyRequestsIn(seconds) : t.errorTooManyRequestsInMinutes((seconds / 60).ceil());
+  }
   return switch (error.code) {
     'network' => t.errorNetwork,
     'invalid_credentials' => t.errorInvalidCredentials,

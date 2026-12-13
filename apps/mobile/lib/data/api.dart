@@ -7,16 +7,19 @@ import 'models.dart';
 
 /// Erreur renvoyée par le serveur (schéma Error) ou problème réseau.
 class ApiException implements Exception {
-  const ApiException(this.status, this.code);
+  const ApiException(this.status, this.code, {this.retryAfter});
 
   /// Serveur injoignable, délai dépassé ou réponse illisible.
-  const ApiException.network() : status = 0, code = 'network';
+  const ApiException.network() : status = 0, code = 'network', retryAfter = null;
 
   /// Code HTTP, 0 pour un problème réseau.
   final int status;
 
   /// Code stable du contrat (`invalid_credentials`, `email_taken`…), traduit par l'application.
   final String code;
+
+  /// Secondes à attendre avant de réessayer (en-tête `Retry-After` d'un 429), null sinon.
+  final int? retryAfter;
 
   /// La session n'est plus valide : il faut se reconnecter.
   bool get isUnauthorized => status == 401;
@@ -83,7 +86,11 @@ class HttpAreaApi extends AreaApi {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.body.isEmpty ? null : jsonDecode(response.body);
     }
-    throw ApiException(response.statusCode, _errorCode(response.body));
+    throw ApiException(
+      response.statusCode,
+      _errorCode(response.body),
+      retryAfter: int.tryParse(response.headers['retry-after'] ?? ''), // posé par le serveur avec un 429
+    );
   }
 
   /// Lit le champ `error` du schéma Error, `unknown` si le corps n'est pas au format attendu.
