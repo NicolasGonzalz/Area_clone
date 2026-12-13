@@ -31,7 +31,11 @@ npm run a11y:keyboard   # parcours clavier
 ```
 
 Les scripts sont dans [apps/web/scripts/a11y/](../apps/web/scripts/a11y/). Ils créent un vrai compte et le
-confirment avec le mail reçu dans Mailpit.
+confirment avec le mail reçu dans Mailpit. Chaque lancement enregistre son résultat complet dans
+[apps/web/scripts/a11y/results/](../apps/web/scripts/a11y/results/) :
+
+- [axe.md](../apps/web/scripts/a11y/results/axe.md) : le tableau axe-core, écran par écran et variante par variante ;
+- [keyboard.md](../apps/web/scripts/a11y/results/keyboard.md) : chaque étape du parcours au clavier.
 
 ### Résultats axe : 123 contrôles, 108 sans aucun problème
 
