@@ -36,6 +36,32 @@ describe('WorkflowsPage', () => {
     expect(document.title).toBe('Mes AREA - AREA')
   })
 
+  it('calcule les statistiques et la dernière exécution depuis les vrais runs', async () => {
+    const now = Date.now()
+    const run = (id: string, status: string, daysAgo: number) => ({
+      id,
+      workflow_id: workflow.id,
+      status,
+      started_at: new Date(now - daysAgo * 86_400_000).toISOString(),
+      finished_at: new Date(now - daysAgo * 86_400_000 + 2000).toISOString(),
+    })
+    server.use(
+      http.get(workflowsUrl, () => HttpResponse.json([workflow])),
+      http.get('*/api/workflows/:id/runs', () =>
+        HttpResponse.json([run('r1', 'failed', 1), run('r2', 'success', 2), run('r3', 'success', 3), run('r4', 'success', 10)]),
+      ),
+    )
+    renderRoute('/workflows')
+
+    expect(await screen.findByText('Échouée')).toBeInTheDocument()
+    expect(screen.getByText('Exécutions (7 j)').nextElementSibling).toHaveTextContent('3')
+    expect(screen.getByText('Taux de réussite').nextElementSibling).toHaveTextContent('67')
+    expect(screen.getByRole('link', { name: 'Historique de « Mail vers Discord »' })).toHaveAttribute(
+      'href',
+      `/workflows/${workflow.id}/runs`,
+    )
+  })
+
   it('propose un lien pour aller directement au contenu', async () => {
     server.use(http.get(workflowsUrl, () => HttpResponse.json([])))
     renderRoute('/workflows')
