@@ -6,7 +6,7 @@ import MessageLayout from '../../../shared/layouts/MessageLayout'
 import { paths } from '../../../app/paths'
 import { authKeys } from '../api/useMe'
 
-const knownErrors = ['access_denied', 'invalid_state', 'terms_not_accepted', 'email_taken']
+const knownErrors = ['access_denied', 'invalid_state', 'terms_not_accepted', 'email_taken', 'exchange_failed', 'provider_unreachable']
 
 export default function AuthCallbackPage() {
   const { t } = useTranslation()
