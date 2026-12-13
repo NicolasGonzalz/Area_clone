@@ -5,6 +5,7 @@ import { services } from "../services/registry.js";
 import { providersFromEnv } from "../connections/providers.js";
 import { tokenCipherFromEnv } from "../shared/token-cipher.js";
 import { googleFromEnv } from "../auth/oidc.js";
+import { AUTH_RATE_LIMITS } from "./rate-limits.js";
 import { publicApiUrlFromEnv } from "../triggers/webhooks.js";
 import { buildApp } from "./app.js";
 
@@ -16,6 +17,7 @@ const app = await buildApp({
   oauthProviders: providersFromEnv(),
   tokenCipher: tokenCipherFromEnv(),
   google: googleFromEnv(),
+  authRateLimits: AUTH_RATE_LIMITS,
   publicApiUrl: publicApiUrlFromEnv(),
 });
 

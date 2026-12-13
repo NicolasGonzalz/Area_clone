@@ -54,6 +54,8 @@ export interface paths {
          * Créer un compte local
          * @description Envoie un mail de confirmation. Le compte ne peut pas se connecter avant confirmation.
          *     L'acceptation des conditions d'utilisation est obligatoire et enregistrée avec sa date et sa version.
+         *
+         *     **Limite** : 5 requêtes par 15 minutes et par adresse IP, puis 429 avec `Retry-After`.
          */
         post: operations["register"];
         delete?: never;
@@ -92,6 +94,8 @@ export interface paths {
          * Connexion web par email et mot de passe (cookie)
          * @description Pour le client web. Pose le cookie de session ; le jeton n'apparaît jamais dans la réponse,
          *     il reste donc hors de portée du JavaScript de la page. Le mobile utilise `/auth/token`.
+         *
+         *     **Limite** : 10 requêtes par minute et par adresse IP, puis 429 avec `Retry-After`.
          */
         post: operations["login"];
         delete?: never;
@@ -112,6 +116,8 @@ export interface paths {
         /**
          * Connexion mobile par email et mot de passe (jeton)
          * @description Pour le client mobile. Le jeton est à envoyer en `Authorization: Bearer`.
+         *
+         *     **Limite** : 10 requêtes par minute et par adresse IP, puis 429 avec `Retry-After`.
          */
         post: operations["createToken"];
         delete?: never;
@@ -741,6 +747,17 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description Trop de tentatives depuis cette adresse IP (`too_many_requests`). Réessayer après `Retry-After` secondes. */
+        TooManyRequests: {
+            headers: {
+                /** @description Secondes à attendre avant de réessayer. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Corps de requête trop gros (`payload_too_large`). */
         PayloadTooLarge: {
             headers: {
@@ -860,6 +877,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     verifyEmail: {
@@ -914,6 +932,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     createToken: {
@@ -943,6 +962,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     logout: {

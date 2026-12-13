@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { buildApp, type AppConfig } from "../../src/api/app.js";
+import type { AuthRateLimits } from "../../src/api/rate-limits.js";
 import { services } from "../../src/services/registry.js";
 import { createTokenCipher } from "../../src/shared/token-cipher.js";
 
@@ -22,6 +23,11 @@ const noDiscordCheckExpected: AppConfig["discordChannel"] = async () => {
   throw new Error("Aucune vérification de salon Discord attendue dans ce test");
 };
 
+// Par défaut, pas de limite de débit en pratique : un fichier de tests se connecte bien plus de 10 fois par minute.
+// test/rate-limits.test.ts vérifie les vraies limites (AUTH_RATE_LIMITS).
+const unlimited = { max: 1_000_000, timeWindow: 60_000 };
+const noRateLimits: AuthRateLimits = { login: unlimited, token: unlimited, register: unlimited };
+
 /**
  * Par défaut : aucun mail attendu, le vrai registre des services, aucun fournisseur OAuth2 ni login Google, une clé
  * de chiffrement neuve et aucun appel réseau. Un test remplace ce dont il a besoin.
@@ -30,6 +36,6 @@ export function buildTestApp(overrides: Partial<AppConfig> = {}): Promise<Fastif
   return buildApp({
     mailer: noMailExpected, webUrl: TEST_WEB_URL, services, oauthProviders: [], google: null,
     tokenCipher: createTokenCipher({ id: "test", key: randomBytes(32) }), fetch: noFetchExpected,
-    discordChannel: noDiscordCheckExpected, ...overrides,
+    discordChannel: noDiscordCheckExpected, authRateLimits: noRateLimits, ...overrides,
   });
 }
