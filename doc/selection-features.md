@@ -27,7 +27,7 @@ Chaque membre porte au moins 2 points.
 - **SEC-CRYPTO** : la base contient les tokens OAuth des utilisateurs, la donnée la plus sensible du produit.
   Personne dans l'équipe n'a encore mis en place un chiffrement authentifié avec rotation de clé.
 - **SEC-AUTH** : OIDC et OAuth2 sont nouveaux pour nous. Cette feature oblige à comprendre PKCE, les redirections
-  et la limitation de débit, et à le prouver aussi sur le mobile (AppAuth).
+  et la limitation de débit, et à le prouver aussi sur le mobile (PKCE app ↔ serveur, ADR-0010 et 0013).
 - **ENG-TEMPLATES** : un format d'export versionné, sans secrets, vérifié à l'import. Ça fait travailler le web
   sur autre chose que de l'affichage : validation, gestion d'erreurs, compatibilité de versions.
 - **SEC-DEPS** : s'ajoute à la CI existante. Le PoC back-end a déjà montré, avec Trivy, que les failles viennent
