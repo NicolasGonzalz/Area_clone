@@ -9,12 +9,13 @@ import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/errors.dart';
 import '../widgets/form.dart';
+import '../widgets/google_button.dart';
 import '../widgets/switches.dart';
 import 'register_screen.dart';
 
 /// Écran de connexion (maquette « Mobile · Connexion »).
 /// Connexion par email et mot de passe : POST /auth/token, puis GET /me pour vérifier le jeton.
-/// Google (OIDC) et GitHub attendent les routes du serveur (#89, #90).
+/// Ou Google (OIDC + PKCE, widgets/google_button.dart).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -48,11 +49,6 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _serverResult = const ServerCheckResult(ServerStatus.checking));
     final result = await checkServer(address);
     if (mounted) setState(() => _serverResult = result); // l'écran peut avoir été fermé entre-temps
-  }
-
-  void _notAvailable() {
-    final t = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.notAvailable)));
   }
 
   Future<void> _login() async {
@@ -220,16 +216,9 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 24),
               OrDivider(t.or),
               const SizedBox(height: 24),
-              OutlinedButton.icon(
-                onPressed: _notAvailable,
-                icon: const ProviderIcon(Provider.google),
-                label: Text(t.oidcGoogle),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _notAvailable,
-                icon: const ProviderIcon(Provider.github),
-                label: Text(t.oauthGithub),
+              GoogleButton(
+                server: () => _server.text.trim(),
+                onError: (message) => setState(() => _loginError = message),
               ),
               const SizedBox(height: 32),
               AuthSwitchLink(text: t.noAccount, link: t.createAccount, onPressed: _openRegister),
