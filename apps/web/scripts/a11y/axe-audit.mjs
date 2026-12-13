@@ -49,6 +49,7 @@ const privateScreens = [
     await button(page, /Supprimer mon compte|Delete my account/).click()
     await page.getByRole('alertdialog').waitFor()
   } },
+  { id: 'Historique', path: () => sampleWorkflow.replace('/edit', '/runs') },
   { id: 'builder, choix du déclencheur', path: '/workflows/new' },
   { id: 'builder, actions d’un service', path: '/workflows/new', act: async (page) => button(page, /Météo|Weather/).click() },
   { id: 'builder, points à corriger', path: '/workflows/new', act: async (page) => {
@@ -56,7 +57,7 @@ const privateScreens = [
     await button(page, /Pluie prévue demain|Rain forecast/).click()
     await button(page, /^(Enregistrer|Save)$/).click()
   } },
-  { id: 'builder, déclencheur', path: sampleWorkflow },
+  { id: 'builder, déclencheur', path: () => sampleWorkflow },
   { id: 'builder, réaction', path: () => sampleWorkflow, act: async (page) => button(page, /node_2/).click() },
   { id: 'builder, condition', path: () => sampleWorkflow, act: async (page) => button(page, /Condition · node_1/).click() },
   { id: 'builder, suppression', path: () => sampleWorkflow, act: async (page) => {
