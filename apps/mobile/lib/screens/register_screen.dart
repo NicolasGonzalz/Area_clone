@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../widgets/errors.dart';
 import '../widgets/form.dart';
+import '../widgets/google_button.dart';
 import '../widgets/layout.dart';
 import 'legal_screen.dart';
 
@@ -180,6 +181,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       )
                     : Text(t.registerButton),
+              ),
+              const SizedBox(height: 24),
+              OrDivider(t.or),
+              const SizedBox(height: 24),
+              // Même case des conditions : le serveur refuse de créer un compte Google sans elle.
+              GoogleButton(
+                server: () => widget.server,
+                acceptedTerms: () => _acceptedTerms,
+                onError: (message) => setState(() {
+                  _error = message;
+                  if (message != null) _submitted = true;
+                }),
               ),
               const SizedBox(height: 32),
               AuthSwitchLink(text: t.hasAccount, link: t.loginButton, onPressed: () => Navigator.of(context).pop()),

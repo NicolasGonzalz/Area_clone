@@ -34,6 +34,12 @@ abstract class AreaApi {
   Future<Session> login(String email, String password);
   Future<User> register(String email, String password);
   Future<User> me();
+
+  /// Connexion Google, étape 1 : URL de la page Google. `client=mobile`, avec le défi PKCE de l'app.
+  Future<String> googleAuthorizeUrl({required String codeChallenge, required String state, bool acceptedTerms = false});
+
+  /// Connexion Google, étape 2 : échange le code reçu sur `area://auth/callback` contre une session.
+  Future<Session> exchangeOidcCode(String code, String codeVerifier);
   Future<void> logout();
 
   Future<List<CatalogService>> catalog();
@@ -108,6 +114,28 @@ class HttpAreaApi extends AreaApi {
 
   @override
   Future<User> me() async => User.fromJson(await _object('GET', '/me'));
+
+  @override
+  Future<String> googleAuthorizeUrl({
+    required String codeChallenge,
+    required String state,
+    bool acceptedTerms = false,
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'client': 'mobile',
+        'code_challenge': codeChallenge,
+        'client_state': state,
+        if (acceptedTerms) 'accepted_terms': 'true',
+      },
+    ).query;
+    return (await _object('GET', '/auth/oidc/google/authorize?$query'))['url'] as String;
+  }
+
+  @override
+  Future<Session> exchangeOidcCode(String code, String codeVerifier) async => Session.fromJson(
+    await _object('POST', '/auth/oidc/exchange', body: {'code': code, 'code_verifier': codeVerifier}),
+  );
 
   @override
   Future<void> logout() => _send('POST', '/auth/logout');

@@ -13,6 +13,9 @@ String errorMessage(AppLocalizations t, Object error) {
     'email_not_verified' => t.errorEmailNotVerified,
     'email_taken' => t.errorEmailTaken,
     'service_not_connected' => t.errorServiceNotConnected,
+    'terms_not_accepted' => t.errorTermsNotAccepted,
+    'access_denied' => t.errorGoogleCancelled,
+    'invalid_state' || 'invalid_code' || 'exchange_failed' || 'provider_unreachable' => t.errorGoogleFailed,
     _ when error.status == 404 => t.errorNotFound,
     _ => t.errorUnknown,
   };

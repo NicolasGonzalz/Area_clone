@@ -1,4 +1,5 @@
 import 'package:area_mobile/data/api.dart';
+import 'package:area_mobile/data/google_login.dart';
 import 'package:area_mobile/data/models.dart';
 
 /// Faux serveur en mémoire, pour les tests uniquement : il n'est pas inclus dans l'application.
@@ -17,7 +18,7 @@ class FakeAreaApi extends AreaApi {
 
   User? _user;
 
-  // La Météo utilise la clé du serveur : seul Discord se connecte (OAuth2, pour inviter le bot).
+  // La Météo utilise la clé du serveur. Discord est connecté, GitHub pas encore.
   final _connections = [
     {
       'service': 'discord',
@@ -108,7 +109,7 @@ class FakeAreaApi extends AreaApi {
     'outputs': [],
   };
 
-  // Même catalogue que le serveur (apps/server/src/services : weather.ts, discord.ts).
+  // Même catalogue que le serveur (apps/server/src/services : weather.ts, discord.ts, github.ts).
   static final _catalog = [
     {
       'id': 'weather',
@@ -126,6 +127,13 @@ class FakeAreaApi extends AreaApi {
       'auth': 'oauth2',
       'actions': [_node('new_message', 'Nouveau message dans un salon', 'New message in a channel')],
       'reactions': [_node('send_message', 'Envoyer un message', 'Send a message')],
+    },
+    {
+      'id': 'github',
+      'name': _text('GitHub', 'GitHub'),
+      'auth': 'oauth2',
+      'actions': [_node('new_issue', 'Nouvelle issue', 'New issue'), _node('new_push', 'Nouveau push', 'New push')],
+      'reactions': [_node('create_issue', 'Créer une issue', 'Create an issue')],
     },
   ];
 
@@ -171,6 +179,30 @@ class FakeAreaApi extends AreaApi {
           emailVerified: true,
           createdAt: DateTime(2026, 11, 20),
         );
+  }
+
+  /// Code que la fausse page Google renvoie, lié au défi PKCE reçu (comme le vrai serveur).
+  String? _oidcChallenge;
+
+  @override
+  Future<String> googleAuthorizeUrl({
+    required String codeChallenge,
+    required String state,
+    bool acceptedTerms = false,
+  }) async {
+    await _wait();
+    _oidcChallenge = codeChallenge;
+    return 'https://accounts.google.test/auth?state=$state';
+  }
+
+  @override
+  Future<Session> exchangeOidcCode(String code, String codeVerifier) async {
+    await _wait();
+    // Le serveur recalcule l'empreinte du secret : sans le bon code_verifier, le code ne sert à rien.
+    if (code != 'code-google' || GoogleLogin.codeChallenge(codeVerifier) != _oidcChallenge) {
+      throw const ApiException(422, 'exchange_failed');
+    }
+    return Session(token: 'fake-token', expiresAt: DateTime.now().add(const Duration(days: 30)));
   }
 
   @override

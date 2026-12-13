@@ -67,10 +67,12 @@ class RunDetailScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(),
-      body: LoadView<RunDetail>(
-        load: () => api.run(runId),
-        builder: (context, detail, reload) {
+      body: LoadView<(RunDetail, List<CatalogService>)>(
+        load: () => (api.run(runId), api.catalog()).wait,
+        builder: (context, data, reload) {
+          final (detail, catalog) = data;
           final colors = context.colors;
+          final language = Localizations.localeOf(context).languageCode;
           final run = detail.run;
           final finished = run.finishedAt;
           return ListView(
@@ -101,10 +103,16 @@ class RunDetailScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              step.service == null ? t.stepCondition : '${step.service} · ${step.type}',
+                              step.service == null
+                                  ? t.stepCondition
+                                  : nodeLabel(catalog, step.service!, step.type ?? '', language),
                               style: TextStyle(fontWeight: FontWeight.w600, color: colors.text),
                             ),
-                            Text(step.nodeKey, style: TextStyle(fontSize: 14, color: colors.textMuted)),
+                            if (step.service != null)
+                              Text(
+                                step.nodeKey == 'trigger' ? t.workflowTriggerLabel : t.stepReaction,
+                                style: TextStyle(fontSize: 14, color: colors.textMuted),
+                              ),
                             if (step.error != null) ...[const SizedBox(height: 8), ErrorBanner(step.error!)],
                           ],
                         ),

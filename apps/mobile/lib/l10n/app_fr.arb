@@ -19,10 +19,8 @@
   "loginButton": "Se connecter",
   "or": "ou",
   "oidcGoogle": "Continuer avec Google",
-  "oauthGithub": "Continuer avec GitHub",
   "noAccount": "Pas encore de compte ?",
   "createAccount": "Créer un compte",
-  "notAvailable": "Pas encore disponible",
   "registerTitle": "Crée ton compte",
   "registerSubtitle": "Un compte pour connecter tes services et suivre tes AREA.",
   "acceptTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité.",
@@ -38,6 +36,10 @@
   "errorEmailNotVerified": "Ton adresse email n'est pas encore confirmée. Ouvre le lien reçu par mail, puis reconnecte-toi.",
   "errorEmailTaken": "Cette adresse email est déjà utilisée.",
   "errorServiceNotConnected": "Impossible d'activer : un service de ce workflow n'est pas connecté.",
+  "errorTermsNotAccepted": "Pas encore de compte : crée-le avec « Continuer avec Google » sur l'écran d'inscription, après avoir accepté les conditions.",
+  "errorGoogleCancelled": "Connexion avec Google annulée.",
+  "errorGoogleFailed": "La connexion avec Google a échoué. Réessaie.",
+  "errorGoogleNotConfigured": "La connexion avec Google n'est pas activée sur ce serveur.",
   "errorNotFound": "Introuvable : la donnée a peut-être été supprimée.",
   "errorUnknown": "Une erreur est survenue. Réessaie.",
   "retry": "Réessayer",
@@ -68,6 +70,7 @@
   "runDetailTitle": "Détail de l'exécution",
   "runSteps": "Étapes",
   "stepCondition": "Condition",
+  "stepReaction": "Réaction",
   "servicesIntro": "Connecte les services que tes AREA peuvent utiliser.",
   "serviceConnected": "Connecté",
   "serviceRevoked": "Accès révoqué, reconnecte-le",
@@ -92,11 +95,12 @@
   "confirmPasswordLabel": "Confirme le mot de passe",
   "passwordMismatch": "Les mots de passe ne correspondent pas.",
   "hasAccount": "Déjà un compte ?",
-  "workflowsSummary": "{total} workflows · {active} actifs",
+  "workflowsSummary": "{total, plural, =1{1 workflow} other{{total} workflows}} · {active, plural, =0{aucun actif} =1{1 actif} other{{active} actifs}}",
   "workflowTriggerLabel": "Déclencheur",
-  "workflowActiveLabel": "Active",
+  "workflowOn": "Activé",
+  "workflowOff": "Désactivé",
   "workflowPaused": "En pause",
-  "serviceCounts": "{actions} action(s) · {reactions} réaction(s)",
+  "serviceCounts": "{actions, plural, =1{1 action} other{{actions} actions}} · {reactions, plural, =1{1 réaction} other{{reactions} réactions}}",
   "reconnect": "Reconnecter",
   "memberSince": "Membre depuis",
   "themeLabel": "Thème",
@@ -110,5 +114,25 @@
   "runSuccessAt": "Réussie · {time}",
   "runFailedAt": "Échouée · {time}",
   "runRunningAt": "En cours · {time}",
-  "accountServer": "Serveur"
+  "accountServer": "Serveur",
+  "@serviceCounts": {
+    "placeholders": {
+      "actions": {
+        "type": "int"
+      },
+      "reactions": {
+        "type": "int"
+      }
+    }
+  },
+  "@workflowsSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      }
+    }
+  }
 }

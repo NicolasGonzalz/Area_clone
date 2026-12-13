@@ -184,3 +184,10 @@ class RunDetail {
   final Run run;
   final List<RunStep> steps;
 }
+
+/// « Discord · Nouveau message dans un salon » : les noms du catalogue, ou les identifiants s'ils n'y sont pas.
+String nodeLabel(List<CatalogService> catalog, String service, String type, String language) {
+  final found = catalog.where((s) => s.id == service).firstOrNull;
+  final node = [...?found?.actions, ...?found?.reactions].where((n) => n.type == type).firstOrNull;
+  return '${found?.name.of(language) ?? service} · ${node?.name.of(language) ?? type}';
+}
