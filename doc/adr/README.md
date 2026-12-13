@@ -4,7 +4,7 @@ Une décision importante = un fichier. Chaque ADR donne le contexte, les vraies 
 projet**, pas déclarées mauvaises en général), la décision et ce qu'on accepte en échange. Il est daté et porte un
 statut. Une décision remplacée n'est jamais effacée : elle pointe vers celle qui la remplace.
 
-Les choix de stack (Fastify, PostgreSQL + Drizzle, React, Kotlin) sont dans les documents de sélection, avec leurs
+Les choix de stack (Fastify, PostgreSQL + Drizzle, React, Flutter) sont dans les documents de sélection, avec leurs
 PoC : [benchmark.md](../benchmark.md). Les ADR ci-dessous notent ce qui a été décidé **en codant**. Les réglages plus
 petits (purge à 30 jours, timeout de 10 s, un compte par service…) sont dans [schema-db.md](../schema-db.md),
 section 3.
@@ -22,6 +22,8 @@ section 3.
 | [0009](0009-cookie-web-bearer-mobile.md) | Web en cookie HttpOnly + contrôle d'Origin, mobile en Bearer | 07/12/2026 | Acceptée |
 | [0010](0010-login-oidc-web-et-mobile.md) | Login OIDC : retour choisi par le serveur, liaison au navigateur, PKCE + code d'échange | 07/12/2026 | Acceptée |
 | [0011](0011-comptes-locaux.md) | Comptes locaux : email identifiant, confirmation par mail, preuve des CGU | 07/12/2026 | Acceptée |
+| [0012](0012-chiffrement-des-jetons.md) | Jetons OAuth chiffrés au repos (AES-256-GCM, clés versionnées) | 12/12/2026 | Acceptée |
+| [0013](0013-client-mobile-flutter.md) | Client mobile en Flutter au lieu de Kotlin, login Google par navigateur et `area://` | 09/12/2026 | Acceptée |
 
 ## Écrire un nouvel ADR
 Copier la structure d'un ADR existant : date, statut, décidé par, « Pourquoi un ADR », contexte, options (avec « à

@@ -184,9 +184,9 @@ partir de la même description.
 | L'encadrement accepte un client non natif | React Native (Expo) devient intéressant pour partager le client API avec le web |
 | iOS devient un objectif | Réévaluer Flutter ou React Native (une base pour deux plateformes) |
 
-### Révision du 06/12 : passage à Flutter
+### Révision du 09/12 : passage à Flutter
 
-**Décision : le client mobile passe de Kotlin + Jetpack Compose à Flutter.** Le sujet autorise ce changement :
+**Décision : le client mobile passe de Kotlin + Jetpack Compose à Flutter** ([ADR-0013](adr/0013-client-mobile-flutter.md)). Le sujet autorise ce changement :
 « une décision peut changer quand des preuves l'invalident, à condition que le changement, sa raison et ses
 conséquences soient documentés ». Les preuves sont ci-dessous : le même écran a été écrit dans les deux
 technologies, puis l'application complète en Flutter.
@@ -242,7 +242,8 @@ identiques.
 #### Ce qui ne change pas
 
 - **Sécurité** : le jeton est stocké avec `flutter_secure_storage`, qui s'appuie sur l'Android Keystore. Le login
-  OIDC passera par `flutter_appauth`, qui enveloppe AppAuth, la bibliothèque de référence prévue au départ.
+  OIDC passe par le navigateur (`flutter_web_auth_2`) et non par `flutter_appauth` : c'est le serveur qui mène
+  l'OIDC avec Google, l'app n'a qu'à ouvrir la page et recevoir le retour `area://` ([ADR-0013](adr/0013-client-mobile-flutter.md)).
 - **Configuration réseau** : le même `network_security_config.xml` refuse le HTTP en clair, sauf vers `10.0.2.2` et
   `localhost`. L'application affiche une raison claire quand le serveur est refusé.
 - **Contrat** : les appels et les modèles suivent `openapi.yaml`, une classe par schéma. Le client est écrit à la
