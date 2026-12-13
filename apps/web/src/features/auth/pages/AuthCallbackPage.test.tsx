@@ -24,6 +24,11 @@ describe('AuthCallbackPage', () => {
     expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/register')
   })
 
+  it('explique que Google ne répond pas', async () => {
+    renderRoute('/auth/callback?error=provider_unreachable')
+    expect(await screen.findByRole('status')).toHaveTextContent('Google ne répond pas')
+  })
+
   it('explique un compte local déjà existant', async () => {
     renderRoute('/auth/callback?error=email_taken')
     expect(await screen.findByRole('status')).toHaveTextContent('Un compte existe déjà')
