@@ -45,6 +45,25 @@ describe('ServicesPage', () => {
     await waitFor(() => expect(redirectTo).toHaveBeenCalledWith('https://discord.com/oauth2/authorize'))
   })
 
+  it('confirme la connexion au retour du service', async () => {
+    const { router } = renderRoute('/services?connected=discord')
+    expect(await screen.findByText('Discord est connecté.')).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+  })
+
+  it('explique un échec au retour du service', async () => {
+    renderRoute('/services?service=discord&connection_error=access_denied')
+    expect(await screen.findByText('La connexion à Discord a été annulée.')).toBeInTheDocument()
+  })
+
+  it("prévient quand le service n'est pas configuré sur le serveur", async () => {
+    server.use(http.get('*/api/connections/discord/authorize', () => HttpResponse.json({ error: 'not_found', message: 'dev' }, { status: 404 })))
+    const user = userEvent.setup()
+    renderRoute('/services')
+    await user.click(await screen.findByRole('button', { name: 'Connecter Discord' }))
+    expect(await screen.findByText("Ce service n'est pas encore configuré sur le serveur.")).toBeInTheDocument()
+  })
+
   it('déconnecte un service', async () => {
     let deleted = false
     server.use(
