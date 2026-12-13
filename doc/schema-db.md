@@ -56,9 +56,9 @@ les `key`, donc les références ne pointent jamais vers le mauvais nœud.
 | Comptes par service | **Un seul** par utilisateur : `UNIQUE (user_id, service)`. | Pas d'ambiguïté sur le compte à utiliser, moins de cas d'erreur. Limite assumée : impossible de lier deux comptes GitHub. |
 | Modifier un workflow | Tout est modifiable **sauf le service ou le type du déclencheur** : pour ça, on crée un nouveau workflow. Les nœuds sont mis à jour par `key`, pas supprimés puis recréés. | Le curseur et les événements appartiennent au déclencheur. Le trigger n'étant jamais supprimé, ses jobs et runs restent. |
 | Historique | `run_steps.node_id` en `ON DELETE SET NULL`, avec une copie de `node_key`, `service` et `type`. | Supprimer une réaction ne fait pas perdre l'historique de ses exécutions. |
-| Connexion révoquée | Refresh refusé → `service_connections.status = 'revoked'` et désactivation des workflows qui l'utilisent, dans la même transaction. | Un workflow ne doit pas échouer à chaque poll pendant des jours. |
+| Connexion révoquée | *Prévu, pas encore codé (#26).* Refresh refusé → `service_connections.status = 'revoked'` et désactivation des workflows qui l'utilisent, dans la même transaction. | Un workflow ne doit pas échouer à chaque poll pendant des jours. |
 | Secrets | `access_token`, `refresh_token` et `webhook_subscriptions.secret` sont chiffrés (AES-256-GCM, clé en variable d'environnement). `extra` ne contient que des données non secrètes (ex. `guild_id` Discord). Les clés globales (bot Discord, OpenWeather) sont en variables d'environnement, jamais en base. | Ce qu'un dump de la base révèle est limité (SEC-CRYPTO). |
-| Services | 6 services : GitHub, Gmail, Google Calendar, Spotify, Discord (OAuth2) et Météo (clé API). Chacun a au moins une Action et une REAction. A = 8, R = 6. | Le sujet exige S ≥ 5 dont au moins la moitié en OAuth2, une Action et une REAction par service, et A + R ≥ 10. |
+| Services | Cible du Final : 6 services, GitHub, Gmail, Google Calendar, Spotify, Discord (OAuth2) et Météo (clé API), A = 8, R = 6. **Implémentés au 13/12 : Météo, Discord, GitHub** (S = 3 dont 2 en OAuth2, A = 5, R = 3). Chacun a au moins une Action et une REAction. | Le sujet exige S ≥ 5 dont au moins la moitié en OAuth2, une Action et une REAction par service, et A + R ≥ 10. |
 | Identité | L'email sert de nom d'utilisateur. `oidc_provider` + `oidc_sub`, `email_verified_at`, tables `email_verifications` et `sessions`. | Le sujet demande une authentification locale (nom d'utilisateur et mot de passe) et OIDC. Un `sub` n'est unique que chez son fournisseur. |
 | Sessions | Jeton opaque haché dans `sessions`. **Web** : cookie `area_session` (HttpOnly, Secure, SameSite=Lax) + vérification de l'en-tête `Origin` sur POST/PUT/DELETE. **Mobile** : `Authorization: Bearer`. | Révocable immédiatement. Le cookie HttpOnly met le jeton hors de portée d'une faille XSS ; `Origin` protège du CSRF. |
 | Conditions d'utilisation | `users.terms_accepted_at` et `users.terms_version`, obligatoires. Case cochée à l'inscription, ou avant le bouton « Se connecter avec Google ». | Preuve RGPD : quand, et quelle version. Un compte ne peut pas exister sans conditions acceptées. |
@@ -265,7 +265,7 @@ CREATE TABLE run_steps (
 
 ## 5. Flux
 
-### Polling (Gmail, Google Calendar, Spotify, Discord, Météo)
+### Polling (Discord, Météo ; Gmail, Google Calendar et Spotify au Final)
 
 Code : `src/worker/polling.ts`.
 
@@ -373,6 +373,9 @@ Calendar et Spotify.
 **À vérifier dans la documentation officielle de chaque API au moment de coder l'intégration.** Ces points viennent
 de la connaissance des API, pas d'un test.
 
+**Implémentés au 13/12 : GitHub, Discord, Météo** (`src/services/registry.ts`). Les lignes Gmail, Google Calendar et
+Spotify décrivent la conception prévue pour le Final, pas du code existant.
+
 | Service | Auth | Actions | REActions | Dédup (`external_id`) et `config` |
 |---|---|---|---|---|
 | GitHub | OAuth2 (OAuth App, scopes `repo admin:repo_hook` : jetons sans expiration ni refresh, `refresh_token` et `expires_at` NULL). Tous les appels partent avec le jeton de l'utilisateur : GitHub ne laisse agir que sur ses dépôts. | `new_issue` (issue ouverte ; sorties `number`, `title`, `url`, `labels` séparées par des virgules, `author`, `body`, `repo`) et `new_push` (sorties `branch`, `author`, `message`, `commit_id`, `commit_url`, `commit_count`, `repo`), par **webhook** (URL publique `PUBLIC_API_URL` nécessaire, tunnel en local). Il faut être administrateur du dépôt pour y créer le webhook. | `create_issue` (sorties `number`, `url`) | `issue:<id de l'issue>`, ou `push:<ref>:<sha>` pour un push. `config` : dépôt `propriétaire/nom` (revalidé avant chaque requête, `github_invalid_repo`), branche facultative pour `new_push`. Un webhook par nœud (`webhook_subscriptions`), avec un secret propre. Codes d'erreur : `github_not_connected`, `github_invalid_repo`, `github_unauthorized`, `github_forbidden`, `github_not_found`, `github_rejected`, `github_rate_limited`, `github_unavailable`, `github_unreachable`, `github_bad_response`. |
@@ -382,7 +385,8 @@ de la connaissance des API, pas d'un test.
 | Discord | **Bot unique** : jeton du bot en variable d'environnement (`DISCORD_BOT_TOKEN`). L'utilisateur l'invite sur son serveur par OAuth2 (scopes `bot identify` : son token l'identifie, le bot agit). `guild_id` dans `extra`. « Message Content Intent » activé. | `new_message` par polling (`GET /channels/{id}/messages?after=`), curseur = id du dernier message lu. Premier poll : curseur = message le plus récent (ou `0` si le salon est vide : tout message posté ensuite sera lu). Un message de forme inattendue est ignoré sans bloquer le salon. Sorties : `content`, `author`, `author_id`, `message_id`, `channel_id`, `timestamp`. | `send_message` (sorties `message_id`, `channel_id`), avec `allowed_mentions` vide : un texte venu d'un autre service ne peut notifier personne (`@everyone`, `@here`, rôles, membres). Sur un 429, attend le délai demandé (5 s au plus) et réessaie une fois. | Id du message. Sont ignorés : les messages des bots (dont le nôtre, sinon boucle) et des webhooks, les messages système, ceux sans texte. Le curseur avance quand même sur eux. `config` : `channel_id` (identifiant numérique), qui **doit appartenir au `guild_id` de l'utilisateur** (section 6, vérifié par l'api), et `content` (2000 caractères au plus, pas seulement des espaces) pour la réaction. Codes d'erreur : `discord_not_configured`, `discord_invalid_channel`, `discord_bad_request`, `discord_unauthorized`, `discord_forbidden`, `discord_channel_not_found`, `discord_rate_limited`, `discord_unavailable`, `discord_unreachable`, `discord_bad_response`. |
 | Météo (OpenWeather) | Clé API unique en variable d'environnement (`OPENWEATHER_API_KEY`), **pas** de `service_connections` | `rain_tomorrow` (pluie prévue le lendemain, API de prévisions) et `temp_above` (température actuelle au-dessus d'un seuil), par polling | `get_weather` (produit `city`, `temp`, `description`, `humidity` pour les étapes suivantes) | Date concernée (`2026-12-09`), en heure locale de la ville : un seul déclenchement par jour et par nœud. `config` : ville, seuil pour `temp_above`, langue (`fr` par défaut). Deux actions plutôt qu'une action avec un paramètre « condition » : chaque formulaire n'a que des champs utiles, et le JSON Schema publié correspond exactement à ce que l'api accepte. Codes d'erreur : `weather_not_configured`, `weather_unauthorized`, `weather_city_not_found`, `weather_rate_limited`, `weather_unavailable`, `weather_unreachable`, `weather_bad_response`. |
 
-Compte : S = 6 dont 5 en OAuth2, A = 8, R = 6, soit A + R = 14 ≥ 2 × 4 + 2.
+Compte visé au Final : S = 6 dont 5 en OAuth2, A = 8, R = 6, soit A + R = 14 ≥ 2 × 4 + 2.
+Compte au 13/12 (MVP) : S = 3 dont 2 en OAuth2, A = 5, R = 3, soit A + R = 8.
 
 **Réserve sur `get_weather`** : le sujet définit une REAction comme une tâche effectuée *dans* le service, et lire la
 météo n'en est pas vraiment une. Il faut la montrer dans un vrai cas d'usage (« chaque matin, événement de
