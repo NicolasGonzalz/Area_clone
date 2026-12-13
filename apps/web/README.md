@@ -41,7 +41,7 @@ npm run dev       # http://localhost:5173
 | `npm run gen:api` | Régénère les types TypeScript depuis `apps/server/openapi.yaml` |
 | `npm run i18n:check` | Vérifie que `fr.json` et `en.json` ont exactement les mêmes clés |
 | `npm test` | Tests Vitest en mode surveillance (`npm test -- --run` pour un seul passage) |
-| `npm run a11y:axe` | Audit axe-core de tous les écrans (serveur et fausse API lancés, voir [doc/accessibility.md](../../doc/accessibility.md)) |
+| `npm run a11y:axe` | Audit axe-core de tous les écrans (serveur et front lancés, voir [doc/accessibility.md](../../doc/accessibility.md)) |
 | `npm run a11y:keyboard` | Parcours au clavier seul, dont la création d'une AREA complète |
 
 ## Organisation
@@ -54,7 +54,7 @@ src/
     builder/      éditeur de workflows (model/ testé sans interface, components/, api/)
     legal/        mentions légales, confidentialité, conditions d'utilisation
     services/     connexion et déconnexion des services
-    workflows/    liste « Mes AREA », activation, statistiques
+    workflows/    liste « Mes AREA », activation, statistiques, historique des exécutions
   mocks/          fausse API de développement (MSW), à supprimer quand le back est prêt
   shared/
     api/          client HTTP (URL de base, délai max, erreurs), types générés et messages d'erreur traduits
@@ -79,8 +79,7 @@ les écrire à la main, relancer `npm run gen:api` quand `openapi.yaml` change (
 
 ### Lancer le back pour le développement
 
-La connexion, l'inscription, la confirmation de l'email et le catalogue passent par le vrai serveur. Depuis
-la racine du dépôt :
+Tous les écrans passent par le vrai serveur, sauf la suppression du compte. Depuis la racine du dépôt :
 
 ```bash
 WEB_URL=http://localhost:5173 docker compose up --build postgres migrate mailpit api
@@ -90,23 +89,24 @@ WEB_URL=http://localhost:5173 docker compose up --build postgres migrate mailpit
 et l'adresse des liens envoyés par mail. Les mails de confirmation arrivent dans Mailpit, sur
 http://localhost:8025.
 
+La connexion Google et la connexion des services ont besoin de leurs identifiants OAuth dans `apps/server/.env`
+(voir `.env.example` à la racine). Sans eux, le serveur répond 404 et le front l'explique.
+
 ### Fausse API pour les routes pas encore codées
 
-Les routes que le serveur n'a pas encore (services connectés, connexion Google, suppression du compte) peuvent être simulées avec MSW en créant `apps/web/.env.development.local` (ignoré
-par git) :
+La seule route que le serveur n'a pas encore, la suppression du compte (`DELETE /me`), peut être simulée avec
+MSW en créant `apps/web/.env.development.local` (ignoré par git) :
 
 ```
 VITE_MOCK_API=true
 ```
 
-puis en relançant `npm run dev`. La fausse API ne répond qu'à ces routes, avec les données de `src/mocks/`
-(services connectés d'exemple) ; tout le reste part vers le vrai serveur. Retirer chaque handler de
-`src/mocks/handlers.ts` dès que la route existe côté back. Ce mode n'existe qu'avec `npm run dev` : `src/mocks/`
+puis en relançant `npm run dev`. La fausse API ne répond qu'à cette route, et ferme la vraie session ; tout le
+reste part vers le vrai serveur. Retirer le handler de `src/mocks/handlers.ts` dès que la route existe côté back. Ce mode n'existe qu'avec `npm run dev` : `src/mocks/`
 et le service worker sont absents du build de production.
 
-Les valeurs que le back ne fournit pas encore sont marquées « À REMPLACER » dans
-`src/features/workflows/api/placeholders.ts` : les statistiques sur 7 jours (affichées seulement avec la fausse
-API), le nombre d'étapes et la dernière exécution de chaque AREA (« - » en attendant).
+Les statistiques sur 7 jours et la dernière exécution de chaque AREA sont calculées par le front à partir de
+l'historique (`GET /workflows/{id}/runs`) : le contrat n'a pas de route de statistiques.
 
 ## Avec Docker
 
@@ -134,19 +134,21 @@ http://localhost:8080.
 
 ## État actuel
 
-Le front suit le contrat `apps/server/openapi.yaml` (version 0.4.0). Côté serveur, existent `/health`,
-`/about.json`, l'inscription, la confirmation de l'email, la connexion, la déconnexion, `GET /me`, et la liste,
-la création, la lecture, la modification, la suppression, l'activation et la désactivation des workflows : le
-front les utilise directement. Le reste (services connectés, connexion Google, suppression du compte) passe par la fausse API en
-attendant le back.
+Le front suit le contrat `apps/server/openapi.yaml` (version 0.7.0) et utilise directement toutes ses routes :
+authentification (locale et Google), `/me`, catalogue, connexion des services, workflows (dont activer et
+désactiver) et historique des exécutions. Seule la suppression du compte passe par la fausse API, la route
+n'existant pas encore.
 
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
 - Inscription avec acceptation des conditions (`accepted_terms`), confirmation de l'email sur `/verify-email`.
-- Connexion Google : `/auth/oidc/google/authorize?client=web`, puis retour sur `/auth/callback`.
+- Connexion Google : `/auth/oidc/google/authorize?client=web`, puis retour sur `/auth/callback`, qui explique
+  chaque erreur du serveur (`access_denied`, `email_taken`, `provider_unreachable`…).
 - Mes AREA (`/workflows`) : liste, activation (un refus du serveur, comme un service à connecter, est affiché
-  au-dessus de la liste), services révoqués. Services (`/services`) : connexion et
-  déconnexion. Paramètres (`/settings`) en trois onglets : compte, apparence (langue, thème clair / sombre),
+  au-dessus de la liste), dernière exécution, statistiques sur 7 jours, services révoqués. Historique
+  (`/workflows/:id/runs`) : exécutions de la plus récente à la plus ancienne, par pages de 20, avec le détail
+  de chaque étape (valeurs envoyées, résultat, erreur). Services (`/services`) : connexion par OAuth2 et
+  déconnexion ; au retour du service, la page confirme la connexion ou explique l'échec. Paramètres (`/settings`) en trois onglets : compte, apparence (langue, thème clair / sombre),
   confidentialité (documents légaux, suppression du compte).
 - Builder (`/workflows/new`, `/workflows/:id/edit`) : éditeur visuel en nœuds (React Flow), avec la liste de
   tous les services du catalogue et leurs logos pour ajouter une étape. Déclencheur, réactions, une condition avec branches OUI /

@@ -1,0 +1,23 @@
+.badge {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.failed {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.running {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}

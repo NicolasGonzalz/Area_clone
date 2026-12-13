@@ -13,6 +13,7 @@
       "subtitle": "Crée et pilote tes AREA depuis ton navigateur.",
       "password": "Mot de passe",
       "submit": "Se connecter",
+      "providerNotConfigured": "La connexion avec ce fournisseur n'est pas encore configurée sur le serveur. Utilise ton email et ton mot de passe.",
       "google": "Continuer avec Google",
       "noAccount": "Pas encore de compte ?",
       "register": "Créer un compte",
@@ -60,6 +61,8 @@
         "invalid_state": "Cette tentative de connexion a expiré ou n'a pas été lancée depuis ce navigateur. Recommence depuis la page de connexion.",
         "terms_not_accepted": "Aucun compte n'existe encore pour cette adresse. Crée ton compte en acceptant les conditions d'utilisation.",
         "email_taken": "Un compte existe déjà avec cette adresse email. Connecte-toi avec ton mot de passe.",
+        "exchange_failed": "Google a refusé la connexion. Recommence depuis la page de connexion.",
+        "provider_unreachable": "Google ne répond pas pour l'instant. Réessaie dans un moment.",
         "unknown": "La connexion n'a pas abouti. Réessaie depuis la page de connexion."
       }
     }
@@ -133,16 +136,44 @@
     "columns": {
       "name": "Nom",
       "trigger": "Déclencheur",
-      "steps": "Étapes",
       "lastRun": "Dernière exécution",
       "active": "Active",
       "actions": "Actions"
     },
-    "paused": "En pause",
+    "runsUnavailable": "Historique indisponible",
+    "never": "Jamais exécutée",
+    "history": "Historique",
+    "historyNamed": "Historique de « {{name}} »",
     "toggle": "Activer « {{name}} »",
     "toggleError": "Impossible de changer l'état de « {{name}} » : {{message}}",
     "edit": "Modifier",
     "editNamed": "Modifier « {{name}} »"
+  },
+  "runs": {
+    "pageTitle": "Historique de {{name}} - AREA",
+    "pageTitleFallback": "Historique - AREA",
+    "titleFallback": "Historique",
+    "back": "Mes AREA",
+    "title": "Historique de « {{name}} »",
+    "subtitle": "Les exécutions de cette AREA, de la plus récente à la plus ancienne.",
+    "empty": "Cette AREA n'a encore jamais été exécutée.",
+    "tableCaption": "Exécutions de l'AREA",
+    "duration": "Durée : {{value}}",
+    "status": {
+      "running": "En cours",
+      "success": "Réussie",
+      "failed": "Échouée"
+    },
+    "show": "Voir les étapes",
+    "hide": "Masquer les étapes",
+    "showNamed": "Voir les étapes de l'exécution du {{date}}",
+    "hideNamed": "Masquer les étapes de l'exécution du {{date}}",
+    "loadMore": "Voir plus",
+    "stepsCaption": "Étapes de l'exécution du {{date}}",
+    "condition": "Condition",
+    "input": "Valeurs envoyées",
+    "output": "Résultat",
+    "error": "Erreur : {{error}}"
   },
   "services": {
     "pageTitle": "Services - AREA",
@@ -156,6 +187,15 @@
       "builtIn": "Aucune connexion nécessaire"
     },
     "counts": "{{actions}} action(s) · {{reactions}} réaction(s)",
+    "connected": "{{service}} est connecté.",
+    "connectionErrors": {
+      "access_denied": "La connexion à {{service}} a été annulée.",
+      "invalid_state": "Cette demande de connexion à {{service}} a expiré ou n'a pas été lancée depuis ce navigateur. Recommence.",
+      "exchange_failed": "{{service}} a refusé la connexion. Recommence.",
+      "provider_unreachable": "{{service}} ne répond pas pour l'instant. Réessaie dans un moment.",
+      "unknown": "La connexion à {{service}} n'a pas abouti. Recommence."
+    },
+    "notConfigured": "Ce service n'est pas encore configuré sur le serveur.",
     "connect": "Connecter",
     "reconnect": "Reconnecter",
     "disconnect": "Déconnecter",

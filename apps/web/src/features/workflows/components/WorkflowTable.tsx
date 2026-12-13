@@ -5,14 +5,18 @@ import { findNode, findService, localized, useCatalog } from '../../../shared/ca
 import { apiErrorMessage } from '../../../shared/api/errorMessage'
 import { paths } from '../../../app/paths'
 import { useToggleWorkflow } from '../api/useToggleWorkflow'
+import type { RecentRuns } from '../api/useRuns'
 import type { WorkflowSummary } from '../api/useWorkflows'
+import { formatDate } from '../lib/format'
+import RunStatus from './RunStatus'
 import styles from './WorkflowTable.module.css'
 
 type Props = {
   workflows: WorkflowSummary[]
+  recentRuns: Map<string, { data?: RecentRuns; isError: boolean }>
 }
 
-export default function WorkflowTable({ workflows }: Props) {
+export default function WorkflowTable({ workflows, recentRuns }: Props) {
   const { t, i18n } = useTranslation()
   const catalogQuery = useCatalog()
   const toggleMutation = useToggleWorkflow()
@@ -27,8 +31,19 @@ export default function WorkflowTable({ workflows }: Props) {
 
   const failedWorkflow = workflows.find((workflow) => workflow.id === toggleMutation.variables?.id)
 
-  const lastRunBadge = (workflow: WorkflowSummary) =>
-    workflow.enabled ? '-' : <span className={`${styles.badge} ${styles.paused}`}>{t('dashboard.paused')}</span>
+  const lastRun = (workflow: WorkflowSummary) => {
+    const runs = recentRuns.get(workflow.id)
+    if (runs?.isError) return <span className={styles.muted}>{t('dashboard.runsUnavailable')}</span>
+    if (!runs?.data) return '-'
+    const { latest } = runs.data
+    if (!latest) return <span className={styles.muted}>{t('dashboard.never')}</span>
+    return (
+      <span className={styles.lastRun}>
+        <RunStatus status={latest.status} />
+        <span className={styles.muted}>{formatDate(latest.started_at, i18n.language)}</span>
+      </span>
+    )
+  }
 
   return (
     <>
@@ -44,7 +59,6 @@ export default function WorkflowTable({ workflows }: Props) {
             <tr>
               <th scope="col">{t('dashboard.columns.name')}</th>
               <th scope="col">{t('dashboard.columns.trigger')}</th>
-              <th scope="col">{t('dashboard.columns.steps')}</th>
               <th scope="col">{t('dashboard.columns.lastRun')}</th>
               <th scope="col">{t('dashboard.columns.active')}</th>
               <th scope="col"><span className={styles.caption}>{t('dashboard.columns.actions')}</span></th>
@@ -55,8 +69,7 @@ export default function WorkflowTable({ workflows }: Props) {
               <tr key={workflow.id}>
                 <th scope="row" className={styles.name}>{workflow.name}</th>
                 <td data-label={t('dashboard.columns.trigger')}>{triggerLabel(workflow)}</td>
-                <td data-label={t('dashboard.columns.steps')}>-</td>
-                <td data-label={t('dashboard.columns.lastRun')}>{lastRunBadge(workflow)}</td>
+                <td data-label={t('dashboard.columns.lastRun')}>{lastRun(workflow)}</td>
                 <td data-label={t('dashboard.columns.active')}>
                   <Switch
                     label={t('dashboard.toggle', { name: workflow.name })}
@@ -66,9 +79,14 @@ export default function WorkflowTable({ workflows }: Props) {
                   />
                 </td>
                 <td>
-                  <Link href={paths.workflowEdit(workflow.id)} className={styles.link} aria-label={t('dashboard.editNamed', { name: workflow.name })}>
-                    {t('dashboard.edit')}
-                  </Link>
+                  <div className={styles.links}>
+                    <Link href={paths.workflowEdit(workflow.id)} className={styles.link} aria-label={t('dashboard.editNamed', { name: workflow.name })}>
+                      {t('dashboard.edit')}
+                    </Link>
+                    <Link href={paths.workflowRuns(workflow.id)} className={styles.link} aria-label={t('dashboard.historyNamed', { name: workflow.name })}>
+                      {t('dashboard.history')}
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

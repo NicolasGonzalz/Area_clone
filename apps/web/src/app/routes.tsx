@@ -11,6 +11,7 @@ import VerifyEmailPage from '../features/auth/pages/VerifyEmailPage'
 import AuthCallbackPage from '../features/auth/pages/AuthCallbackPage'
 import LegalPage from '../features/legal/pages/LegalPage'
 import WorkflowsPage from '../features/workflows/pages/WorkflowsPage'
+import RunsPage from '../features/workflows/pages/RunsPage'
 import ServicesPage from '../features/services/pages/ServicesPage'
 import SettingsPage from '../features/auth/pages/SettingsPage'
 import { paths } from './paths'
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
             element: <AppShell />,
             children: [
               { path: paths.workflows, element: <WorkflowsPage /> },
+              { path: paths.workflowRuns(':workflowId'), element: <RunsPage /> },
               { path: paths.services, element: <ServicesPage /> },
               { path: paths.settings, element: <SettingsPage /> },
             ],

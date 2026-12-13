@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import Button from '../../../shared/ui/Button'
+import { ApiError } from '../../../shared/api/client'
 import { apiErrorMessage } from '../../../shared/api/errorMessage'
 import { useOidcLogin } from '../api/useOidcLogin'
 import type { LoginProvider } from '../api/useOidcLogin'
@@ -59,7 +60,9 @@ export default function ProviderButtons({ requireTerms = false, acceptedTerms = 
       )}
       {oidcMutation.error && (
         <p role="alert" className={styles.error}>
-          {apiErrorMessage(oidcMutation.error, t)}
+          {oidcMutation.error instanceof ApiError && oidcMutation.error.status === 404
+            ? t('auth.login.providerNotConfigured')
+            : apiErrorMessage(oidcMutation.error, t)}
         </p>
       )}
     </div>

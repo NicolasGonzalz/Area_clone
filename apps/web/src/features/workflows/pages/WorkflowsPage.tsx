@@ -4,6 +4,7 @@ import Button from '../../../shared/ui/Button'
 import { apiErrorMessage } from '../../../shared/api/errorMessage'
 import { usePageTitle } from '../../../shared/lib/usePageTitle'
 import { paths } from '../../../app/paths'
+import { useRecentRuns } from '../api/useRuns'
 import { useWorkflows } from '../api/useWorkflows'
 import StatCards from '../components/StatCards'
 import WorkflowTable from '../components/WorkflowTable'
@@ -13,6 +14,7 @@ export default function WorkflowsPage() {
   const { t } = useTranslation()
   const workflowsQuery = useWorkflows()
   const workflows = workflowsQuery.data ?? []
+  const recentRuns = useRecentRuns(workflows)
   const activeCount = workflows.filter((workflow) => workflow.enabled).length
 
   usePageTitle(t('dashboard.pageTitle'))
@@ -35,7 +37,7 @@ export default function WorkflowsPage() {
         </div>
       </header>
 
-      <StatCards />
+      <StatCards lastWeekRuns={workflowsQuery.data && recentRuns.isReady ? recentRuns.lastWeek : null} />
 
       {workflowsQuery.isPending && <p role="status">{t('common.loading')}</p>}
 
@@ -50,7 +52,7 @@ export default function WorkflowsPage() {
 
       {workflowsQuery.data?.length === 0 && <p className={styles.empty}>{t('workflows.empty')}</p>}
 
-      {workflows.length > 0 && <WorkflowTable workflows={workflows} />}
+      {workflows.length > 0 && <WorkflowTable workflows={workflows} recentRuns={recentRuns.byWorkflow} />}
     </section>
   )
 }

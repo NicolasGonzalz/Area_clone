@@ -13,6 +13,7 @@
       "subtitle": "Build and run your AREA from your browser.",
       "password": "Password",
       "submit": "Sign in",
+      "providerNotConfigured": "Signing in with this provider is not set up on the server yet. Use your email and password.",
       "google": "Continue with Google",
       "noAccount": "No account yet?",
       "register": "Create an account",
@@ -60,6 +61,8 @@
         "invalid_state": "This sign-in attempt expired or was not started from this browser. Start again from the sign-in page.",
         "terms_not_accepted": "No account exists yet for this address. Create your account and accept the terms of use.",
         "email_taken": "An account already exists with this email address. Sign in with your password.",
+        "exchange_failed": "Google refused the sign-in. Start again from the sign-in page.",
+        "provider_unreachable": "Google is not responding right now. Try again in a moment.",
         "unknown": "Sign-in did not complete. Try again from the sign-in page."
       }
     }
@@ -133,16 +136,44 @@
     "columns": {
       "name": "Name",
       "trigger": "Trigger",
-      "steps": "Steps",
       "lastRun": "Last run",
       "active": "Active",
       "actions": "Actions"
     },
-    "paused": "Paused",
+    "runsUnavailable": "History unavailable",
+    "never": "Never run",
+    "history": "History",
+    "historyNamed": "History of “{{name}}”",
     "toggle": "Enable “{{name}}”",
     "toggleError": "Could not change the state of “{{name}}”: {{message}}",
     "edit": "Edit",
     "editNamed": "Edit “{{name}}”"
+  },
+  "runs": {
+    "pageTitle": "History of {{name}} - AREA",
+    "pageTitleFallback": "History - AREA",
+    "titleFallback": "History",
+    "back": "My AREA",
+    "title": "History of “{{name}}”",
+    "subtitle": "The runs of this AREA, from newest to oldest.",
+    "empty": "This AREA has never run yet.",
+    "tableCaption": "Runs of the AREA",
+    "duration": "Duration: {{value}}",
+    "status": {
+      "running": "Running",
+      "success": "Succeeded",
+      "failed": "Failed"
+    },
+    "show": "Show the steps",
+    "hide": "Hide the steps",
+    "showNamed": "Show the steps of the run on {{date}}",
+    "hideNamed": "Hide the steps of the run on {{date}}",
+    "loadMore": "Show more",
+    "stepsCaption": "Steps of the run on {{date}}",
+    "condition": "Condition",
+    "input": "Values sent",
+    "output": "Result",
+    "error": "Error: {{error}}"
   },
   "services": {
     "pageTitle": "Services - AREA",
@@ -156,6 +187,15 @@
       "builtIn": "No connection needed"
     },
     "counts": "{{actions}} action(s) · {{reactions}} reaction(s)",
+    "connected": "{{service}} is connected.",
+    "connectionErrors": {
+      "access_denied": "The connection to {{service}} was cancelled.",
+      "invalid_state": "This request to connect {{service}} expired or was not started from this browser. Start again.",
+      "exchange_failed": "{{service}} refused the connection. Start again.",
+      "provider_unreachable": "{{service}} is not responding right now. Try again in a moment.",
+      "unknown": "Connecting {{service}} did not work. Start again."
+    },
+    "notConfigured": "This service is not set up on the server yet.",
     "connect": "Connect",
     "reconnect": "Reconnect",
     "disconnect": "Disconnect",

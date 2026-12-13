@@ -129,6 +129,17 @@ describe('LoginPage', () => {
     expect(query).toBe('?client=web')
   })
 
+  it("explique quand Google n'est pas configuré sur le serveur", async () => {
+    server.use(
+      http.get('*/api/auth/oidc/google/authorize', () => HttpResponse.json({ error: 'not_found', message: 'dev' }, { status: 404 })),
+    )
+    const user = userEvent.setup()
+    renderRoute('/login')
+    await user.click(screen.getByRole('button', { name: 'Continuer avec Google' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("La connexion avec ce fournisseur n'est pas encore configurée")
+  })
+
   it("n'a pas de violation axe", async () => {
     const { container } = renderRoute('/login')
     const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })

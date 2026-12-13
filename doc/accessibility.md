@@ -5,9 +5,8 @@ quel outil, sur quels écrans, ce qui a été corrigé et ce qui reste.
 
 ## Client web
 
-Audit du 11/12/2026, sur le front branché au vrai serveur pour la connexion, l'inscription, `/me`, le catalogue et
-les workflows (liste, création, modification, suppression), et sur la fausse API de développement pour les
-routes que le serveur n'avait pas encore (activation, services connectés).
+Audit du 11/12/2026, rejoué le 13/12/2026 sur le front entièrement branché au vrai serveur (contrat 0.7.0) :
+connexion, inscription, `/me`, catalogue, services connectés, workflows et historique des exécutions.
 
 ### Méthode
 
@@ -24,7 +23,7 @@ Chaque écran est passé dans 5 variantes : français en thème clair et anglais
 d'un zoom à 400 %).
 
 **Rejouer l'audit.** Lancer le serveur (`WEB_URL=http://localhost:5173 docker compose up postgres migrate mailpit api`)
-et le front avec la fausse API (`VITE_MOCK_API=true npm run dev`), puis dans `apps/web` :
+et le front (`npm run dev`), puis dans `apps/web` :
 
 ```bash
 npm run a11y:axe        # tableau ci-dessous
@@ -34,7 +33,7 @@ npm run a11y:keyboard   # parcours clavier
 Les scripts sont dans [apps/web/scripts/a11y/](../apps/web/scripts/a11y/). Ils créent un vrai compte et le
 confirment avec le mail reçu dans Mailpit.
 
-### Résultats axe : 118 contrôles, 108 sans aucun problème
+### Résultats axe : 123 contrôles, 108 sans aucun problème
 
 `0` : aucune violation axe, un seul `h1`, un `<main>`, titre et langue corrects, pas de défilement horizontal.
 Le menu ouvert n'existe que sur téléphone.
@@ -52,6 +51,7 @@ Le menu ouvert n'existe que sur téléphone.
 | conditions | 0 | 0 | 0 | 0 | 0 |
 | page 404 | 0 | 0 | 0 | 0 | 0 |
 | Mes AREA | 0 | 0 | 0 | 0 | 0 |
+| Historique | 0 | 0 | 0 | 0 | 0 |
 | Services | 0 | 0 | 0 | 0 | 0 |
 | Paramètres, compte | 0 | 0 | 0 | 0 | 0 |
 | Paramètres, apparence | 0 | 0 | 0 | 0 | 0 |
@@ -60,14 +60,16 @@ Le menu ouvert n'existe que sur téléphone.
 | builder, choix du déclencheur | 0 | 0 | 0 | 0 | 0 |
 | builder, actions d’un service | 0 | 0 | 0 | 0 | 0 |
 | builder, points à corriger | 0 | 0 | 0 | 0 | 0 |
-| builder, déclencheur | 0 | 0 | 0 | 0 | 0 |
+| builder, déclencheur | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
 | builder, réaction | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
 | builder, condition | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
 | builder, suppression | 0 | 0 | 0 | 0 | 0 |
 | Mes AREA, menu ouvert | - | - | 0 | 0 | 0 |
 
-Les 10 contrôles restants sont tous la même règle, `target-size` (critère 2.5.8, cibles d'au moins 24 × 24 px),
-sur les petits boutons ◀ ▶ ✕ des étapes du canvas. Voir « Non corrigé ».
+Les 15 contrôles restants sont tous la même règle, `target-size` (critère 2.5.8, cibles d'au moins 24 × 24 px),
+sur les petits boutons ◀ ▶ ✕ des étapes du canvas, présents dès qu'une AREA enregistrée est ouverte. Le 11/12,
+« builder, déclencheur » était compté à 0 par erreur : le script auditait une autre page. Corrigé le 13/12. Voir
+« Non corrigé ».
 
 ### Clavier
 
