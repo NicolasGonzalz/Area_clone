@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/errors.dart';
 import '../widgets/form.dart';
+import '../widgets/retry_block.dart';
 import '../widgets/google_button.dart';
 import '../widgets/switches.dart';
 import 'register_screen.dart';
@@ -23,7 +24,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with RetryBlock {
   // Les contrôleurs gardent le texte tapé dans chaque champ.
   final _server = TextEditingController(text: SessionStore.defaultServer);
   final _email = TextEditingController();
@@ -74,7 +75,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = await api.me(); // vérifie que le jeton marche avant de l'enregistrer
       await scope.signIn(server, api, user); // AreaApp remplace cet écran par l'accueil
     } catch (error) {
-      if (mounted) setState(() => _loginError = errorMessage(t, error));
+      if (!mounted) return;
+      setState(() {
+        _loginError = errorMessage(t, error);
+        blockAfter(error);
+      });
     } finally {
       if (mounted) setState(() => _signingIn = false);
     }
@@ -200,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 24),
               if (_loginError != null) ...[ErrorBanner(_loginError!), const SizedBox(height: 24)],
               FilledButton(
-                onPressed: _signingIn ? null : _login,
+                onPressed: _signingIn || blocked ? null : _login,
                 child: _signingIn
                     ? SizedBox(
                         width: 22,

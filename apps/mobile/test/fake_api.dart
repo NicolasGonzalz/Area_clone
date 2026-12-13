@@ -146,6 +146,8 @@ class FakeAreaApi extends AreaApi {
   @override
   Future<Session> login(String email, String password) async {
     await _wait();
+    // Comme la limite du serveur (10 essais par minute) : cette adresse simule un client déjà bloqué.
+    if (email == 'bloque@example.com') throw const ApiException(429, 'too_many_requests', retryAfter: 90);
     if (password != _password) throw const ApiException(401, 'invalid_credentials');
     _user = User(
       id: '00000000-0000-4000-8000-000000000001',

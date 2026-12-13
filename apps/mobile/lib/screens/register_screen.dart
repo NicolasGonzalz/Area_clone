@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../widgets/errors.dart';
 import '../widgets/form.dart';
+import '../widgets/retry_block.dart';
 import '../widgets/google_button.dart';
 import '../widgets/layout.dart';
 import 'legal_screen.dart';
@@ -22,7 +23,7 @@ class RegisterScreen extends StatefulWidget {
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
+class _RegisterScreenState extends State<RegisterScreen> with RetryBlock {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
@@ -67,7 +68,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.registerDone)));
       Navigator.of(context).pop(); // retour à la connexion
     } catch (error) {
-      if (mounted) setState(() => _error = errorMessage(t, error));
+      if (!mounted) return;
+      setState(() {
+        _error = errorMessage(t, error);
+        blockAfter(error);
+      });
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -169,7 +174,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 16),
               if (_error != null) ...[ErrorBanner(_error!), const SizedBox(height: 24)],
               FilledButton(
-                onPressed: _sending ? null : _register,
+                onPressed: _sending || blocked ? null : _register,
                 child: _sending
                     ? SizedBox(
                         width: 22,
