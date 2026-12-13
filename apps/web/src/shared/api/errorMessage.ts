@@ -10,9 +10,10 @@ export function apiErrorMessage(error: Error, t: TFunction) {
   if (error instanceof NetworkError) return t('errors.network')
   if (!(error instanceof ApiError)) return t('errors.unknown')
   if (error.status === 429) {
-    return error.retryAfter
+    if (!error.retryAfter) return t('errors.tooManyRequests')
+    return error.retryAfter < 60
       ? t('errors.tooManyRequestsIn', { seconds: error.retryAfter })
-      : t('errors.tooManyRequests')
+      : t('errors.tooManyRequestsInMinutes', { minutes: Math.ceil(error.retryAfter / 60) })
   }
   if (error.code && translatedCodes.includes(error.code)) return t(`errors.codes.${error.code}`)
   return t('errors.unknown')
