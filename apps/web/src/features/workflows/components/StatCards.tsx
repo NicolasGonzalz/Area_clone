@@ -1,10 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { findService, localized, useCatalog } from '../../../shared/catalog/useCatalog'
 import { useConnections } from '../../../shared/catalog/useConnections'
-import { placeholderStats } from '../api/placeholders'
+import type { Run } from '../api/useRuns'
 import styles from './StatCards.module.css'
 
-export default function StatCards() {
+type Props = {
+  lastWeekRuns: Run[] | null
+}
+
+export default function StatCards({ lastWeekRuns }: Props) {
   const { t, i18n } = useTranslation()
   const catalogQuery = useCatalog()
   const connectionsQuery = useConnections()
@@ -14,17 +18,19 @@ export default function StatCards() {
   const revoked = connectionsQuery.data?.filter((connection) => connection.status === 'revoked') ?? []
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' })
   const empty = '-'
+  const finished = lastWeekRuns?.filter((run) => run.status !== 'running') ?? []
+  const successRate = finished.length > 0 ? finished.filter((run) => run.status === 'success').length / finished.length : null
 
   return (
     <ul className={styles.cards}>
       <li className={styles.card}>
         <span className={styles.label}>{t('dashboard.runs7Days')}</span>
-        <span className={styles.value}>{placeholderStats?.runsLast7Days ?? empty}</span>
+        <span className={styles.value}>{lastWeekRuns?.length ?? empty}</span>
       </li>
       <li className={styles.card}>
         <span className={styles.label}>{t('dashboard.successRate')}</span>
         <span className={`${styles.value} ${styles.success}`}>
-          {placeholderStats ? percent.format(placeholderStats.successRate) : empty}
+          {successRate === null ? empty : percent.format(successRate)}
         </span>
       </li>
       <li className={styles.card}>
