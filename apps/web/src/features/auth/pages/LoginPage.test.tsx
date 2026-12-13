@@ -84,6 +84,14 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeDisabled()
   })
 
+  it('donne le délai en minutes quand il est long', async () => {
+    server.use(http.post(loginUrl, () => new HttpResponse(null, { status: 429, headers: { 'Retry-After': '840' } })))
+    renderRoute('/login')
+    await submitLogin()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Réessaie dans 14 min.')
+  })
+
   it('distingue un serveur injoignable', async () => {
     server.use(http.post(loginUrl, () => HttpResponse.error()))
     renderRoute('/login')
