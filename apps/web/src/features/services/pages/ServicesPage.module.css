@@ -35,6 +35,14 @@
   font-weight: 500;
 }
 
+.success {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-weight: 500;
+}
+
 .empty {
   color: var(--color-muted);
 }
