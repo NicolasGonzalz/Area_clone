@@ -341,6 +341,27 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags: [auth]
+      operationId: deleteMe
+      summary: Supprimer son compte
+      description: |
+        Supprime définitivement le compte et toutes ses données : workflows, historique, connexions aux
+        services (jetons compris) et sessions, sur tous les appareils. Les webhooks créés chez les services
+        (GitHub) sont supprimés avec le jeton de l'utilisateur, lu avant la suppression. Web : le cookie de
+        session est effacé. Les autorisations données chez les services eux-mêmes restent visibles dans leurs
+        réglages (bot Discord sur le serveur, application autorisée sur GitHub) : AREA ne garde plus aucun
+        jeton pour s'en servir.
+      responses:
+        "204":
+          description: Compte supprimé.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /connections:
     get:
