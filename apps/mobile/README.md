@@ -46,16 +46,18 @@ mettre à jour `AreaColors` dans `lib/theme.dart`.
 | Écran | Routes du serveur | État côté serveur |
 |---|---|---|
 | Connexion (email + mot de passe) | `POST /auth/token`, `GET /me` | Disponible, testé de bout en bout |
+| Connexion Google (OIDC + PKCE, voir plus bas) | `GET /auth/oidc/google/authorize?client=mobile`, `POST /auth/oidc/exchange` | Disponible ; le serveur doit avoir `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` |
 | Inscription, avec acceptation des conditions | `POST /auth/register` | Disponible, testé de bout en bout |
 | Workflows, avec activer / désactiver | `GET /workflows`, `POST /workflows/{id}/enable` et `/disable` | Disponible |
-| Exécutions d'un workflow, puis détail étape par étape | `GET /workflows/{id}/runs`, `GET /runs/{id}` | Pas encore implémenté |
-| Services : catalogue, état, déconnexion | `GET /about.json`, `GET /connections`, `DELETE /connections/{service}` | Catalogue disponible (Météo, Discord), connexions pas encore implémentées |
+| Exécutions d'un workflow, puis détail étape par étape | `GET /workflows/{id}/runs`, `GET /runs/{id}` | Disponible |
+| Services : catalogue, état, déconnexion | `GET /about.json`, `GET /connections`, `DELETE /connections/{service}` | Disponible (Météo, Discord, GitHub). Connecter un service se fait depuis le web |
 | Compte : email, serveur, langue, pages légales, déconnexion | `GET /me`, `POST /auth/logout` | Disponible |
 
 ## Captures
 
-Prises sur l'émulateur Android 16 (écran 1080 × 2400) avec les données du faux serveur des tests, qui reprend le vrai
-catalogue (Météo, Discord). Pour les refaire : `flutter run --release -t test/screenshot_main.dart`.
+Prises sur l'émulateur Android 16 (écran 1080 × 2400), branché sur le vrai serveur (`docker compose up`) avec un
+compte de test. L'historique vient de runs ajoutés à la main en base (sans clé OpenWeather, le worker n'en produit pas).
+Sans serveur, `flutter run --release -t test/screenshot_main.dart` lance l'app sur le faux serveur des tests.
 
 | Connexion | Inscription | Mes AREA |
 |---|---|---|
@@ -69,10 +71,20 @@ catalogue (Météo, Discord). Pour les refaire : `flutter run --release -t test/
 |---|---|---|
 | ![Paramètres](docs/screenshots/07-parametres.png) | ![Paramètres sombre](docs/screenshots/08-parametres-sombre.png) | ![Mes AREA sombre](docs/screenshots/09-workflows-sombre.png) |
 
+## Connexion Google
+
+Le serveur mène l'OIDC avec Google ; entre l'app et le serveur, PKCE protège le code renvoyé à l'app
+(`lib/data/google_login.dart`, [ADR-0010](../../doc/adr/0010-login-oidc-web-et-mobile.md)) :
+
+1. l'app tire un secret `code_verifier` et n'envoie que son empreinte SHA-256 (`code_challenge`), avec un `state` aléatoire ;
+2. la page Google s'ouvre dans un Custom Tab ; au retour, le serveur renvoie vers `area://auth/callback?code=…&state=…` ;
+3. l'app refuse un `state` différent du sien, puis échange le code avec le secret (`POST /auth/oidc/exchange`).
+
+Un code intercepté ne sert à rien sans le secret. Limite connue : une autre app peut déclarer le schéma `area://`
+(voir l'ADR). Sur l'écran d'inscription, le bouton exige la case des conditions, comme le serveur.
+
 Pas encore faits :
 
-- **Connexion Google (OIDC)** : attend `/auth/oidc/exchange` côté serveur (#89).
-- **Connexion GitHub** : prévue au Final (#90).
 - **Connecter un service depuis le mobile** : `/connections/{service}/authorize` est réservé au web dans le contrat
   (cookie lié au navigateur). Il faut une variante mobile, sur le modèle de l'échange OIDC, sinon les services ne
   comptent pas pour le mobile.
