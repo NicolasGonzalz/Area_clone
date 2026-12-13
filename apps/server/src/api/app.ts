@@ -54,7 +54,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   // Toutes les routes enregistrées dans ce bloc exigent une session : le contrôle ne peut pas être oublié.
   await app.register(async (authenticated) => {
     authenticated.addHook("onRequest", createAuthenticate(config.webUrl));
-    registerSessionRoutes(authenticated);
+    registerSessionRoutes(authenticated, config);
     registerWorkflowRoutes(authenticated, config.services, {
       discordChannel: config.discordChannel ?? createDiscordChannelCheck(),
       webhooks: webhookSetup(config),
