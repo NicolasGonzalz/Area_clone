@@ -19,7 +19,7 @@
       "register": "Create an account",
       "invalidCredentials": "Incorrect username or password.",
       "email": "Email address",
-      "emailNotVerified": "Your email address is not confirmed yet. Open the link we emailed you, then sign in again."
+      "emailNotVerified": "Your email address is not confirmed yet. Open the link we emailed you, or ask for a new link below."
     },
     "preview": {
       "action": "Action",
@@ -51,6 +51,11 @@
       "success": "Your email address is confirmed. You can now sign in.",
       "invalidLink": "This confirmation link is invalid or has expired.",
       "missingToken": "This confirmation link is incomplete. Open the full link from the email."
+    },
+    "resend": {
+      "email": "Account email address",
+      "submit": "Resend the confirmation email",
+      "sent": "If an unconfirmed account exists for {{email}}, a new link has just been sent. Older links no longer work. Remember to check your spam folder."
     },
     "callback": {
       "pageTitle": "Sign in - AREA",
