@@ -11,6 +11,7 @@ import { apiErrorMessage, fieldErrors } from '../../../shared/api/errorMessage'
 import { useRetryBlock } from '../../../shared/lib/useRetryBlock'
 import { paths } from '../../../app/paths'
 import { useRegister } from '../api/useRegister'
+import ResendVerification from './ResendVerification'
 import styles from './RegisterForm.module.css'
 
 const passwordMinLength = 12
@@ -48,10 +49,13 @@ export default function RegisterForm({ acceptedTerms, onAcceptedTermsChange }: P
 
   if (registerMutation.isSuccess) {
     return (
-      <div role="status" className={styles.success}>
-        <p>{t('auth.register.success', { email: registerMutation.variables.email })}</p>
-        <Link href={paths.login} className={styles.link}>{t('common.backToLogin')}</Link>
-      </div>
+      <>
+        <div role="status" className={styles.success}>
+          <p>{t('auth.register.success', { email: registerMutation.variables.email })}</p>
+          <Link href={paths.login} className={styles.link}>{t('common.backToLogin')}</Link>
+        </div>
+        <ResendVerification email={registerMutation.variables.email} />
+      </>
     )
   }
 
