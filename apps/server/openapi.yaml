@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -133,6 +133,37 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/Unprocessable"
+
+  /auth/resend-verification:
+    post:
+      tags: [auth]
+      operationId: resendVerification
+      summary: Renvoyer le mail de confirmation
+      description: |
+        Envoie un nouveau lien de confirmation (valable 24 h) si un compte non confirmé existe pour cet email ;
+        les liens envoyés avant ne marchent plus. Répond toujours 204, que le compte existe ou non, pour ne
+        pas révéler quels emails ont un compte. Rien n'est envoyé pour un compte déjà confirmé, ni si un lien
+        a été envoyé à ce compte il y a moins de 2 minutes.
+
+        **Limite** : 5 requêtes par 15 minutes et par adresse IP, puis 429 avec `Retry-After`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendVerification"
+      responses:
+        "204":
+          description: Demande prise en compte (un mail part seulement si un compte non confirmé existe).
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /auth/login:
     post:
@@ -719,8 +750,8 @@ paths:
       summary: Événement envoyé par GitHub
       description: |
         Appelé par GitHub, pas par les clients. La signature (HMAC-SHA256 du corps brut) est vérifiée avec le
-        secret propre à ce nœud, avant toute écriture : 401 `invalid_signature` sinon (400 si l'en-tête manque).
-        404 si le nœud n'a pas
+        secret propre à ce nœud, avant toute écriture : 401 `invalid_signature` sinon (400 si l'en-tête manque,
+        ou si le corps signé n'est pas un objet JSON). 404 si le secret ne se déchiffre plus, ou si le nœud n'a pas
         de webhook ou si son workflow est désactivé. Un événement déjà reçu (dédup), le ping de création ou
         un événement qui ne concerne pas le déclencheur répondent quand même 204. Corps limité à 5 Mo.
       security: []
@@ -967,6 +998,16 @@ components:
           type: string
           pattern: "^[A-Za-z0-9._~-]{43,128}$"
           description: Secret PKCE gardé par l'application (RFC 7636).
+
+    ResendVerification:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
 
     VerifyEmail:
       type: object
