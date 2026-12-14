@@ -39,9 +39,11 @@ Toutes les captures du mobile : [apps/mobile/README.md](apps/mobile/README.md#ca
 
 ## Démarrer
 
-Prérequis : **Docker** avec Docker Compose v2. Rien d'autre à installer.
+Prérequis : **Git** et **Docker** avec Docker Compose v2. Rien d'autre à installer.
 
 ```bash
+git clone https://github.com/NicolasGonzalz/Area_clone.git
+cd Area_clone
 cp apps/server/.env.example apps/server/.env
 echo "TOKEN_ENCRYPTION_KEY=k1:$(openssl rand -base64 32)" >> apps/server/.env
 docker compose up --build
@@ -106,12 +108,47 @@ Détails propres à chaque client : [web](apps/web/README.md), [mobile](apps/mob
 
 ### Développer sans Docker
 
+Prérequis : Node.js 22, Flutter pour le mobile, et le fichier `apps/server/.env` créé comme dans « Démarrer ». Si toute
+la stack tourne déjà dans Docker, l'arrêter d'abord (`docker compose stop`) : l'API utilise le même port.
+
+Depuis la racine du dépôt, une seule fois :
+
 ```bash
-docker compose up -d postgres mailpit           # base et mails seulement
-cd apps/server && npm ci && npm run db:migrate && npm run dev:api   # puis npm run dev:worker
-cd apps/web && npm ci && npm run dev            # http://localhost:5173
-cd apps/mobile && flutter pub get && flutter run
+npm ci --prefix apps/server
+npm ci --prefix apps/web
 ```
+
+Puis, toujours depuis la racine, **un terminal par bloc** :
+
+```bash
+# 1. Base et mails, puis l'API
+docker compose up -d --wait postgres mailpit
+cd apps/server
+npm run db:migrate
+env WEB_URL=http://localhost:5173 npm run dev:api
+```
+
+```bash
+# 2. Worker
+cd apps/server
+npm run dev:worker
+```
+
+```bash
+# 3. Client web : http://localhost:5173
+cd apps/web
+npm run dev
+```
+
+```bash
+# 4. Application mobile (facultatif)
+cd apps/mobile
+flutter pub get
+flutter run
+```
+
+`WEB_URL` donne à l'API l'adresse du front : sans elle, les liens des mails pointent vers le port 8081 et la création
+d'un workflow est refusée (403 `invalid_origin`).
 
 Contrôles lancés par la CI à chaque push et pull request (`.github/workflows/ci.yml`) :
 
