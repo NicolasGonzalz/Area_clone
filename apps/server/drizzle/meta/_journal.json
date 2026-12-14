@@ -43,6 +43,13 @@
       "when": 1797244603700,
       "tag": "0005_history_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797279267276,
+      "tag": "0006_job_claim_id",
+      "breakpoints": true
     }
   ]
 }
