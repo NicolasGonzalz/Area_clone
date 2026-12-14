@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { eq, like } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 import { db, pool } from "../src/db/client.js";
 import { emailVerifications, users } from "../src/db/schema.js";
 import { hashToken, newToken } from "../src/auth/tokens.js";
@@ -241,5 +241,74 @@ describe("déconnexion", () => {
     const headers = { authorization: `Bearer ${token}` };
     expect((await app.inject({ method: "POST", url: "/auth/logout", headers })).statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url: "/me", headers })).statusCode).toBe(401);
+  });
+});
+
+describe("renvoyer le mail de confirmation (#126)", () => {
+  const resend = (email: string) =>
+    app.inject({ method: "POST", url: "/auth/resend-verification", payload: { email } });
+  /** Le lien d'il y a 3 minutes : assez vieux pour qu'un nouveau puisse partir. */
+  const ageLinks = (email: string) => db.execute(sql`
+    UPDATE email_verifications SET expires_at = expires_at - interval '3 minutes'
+    WHERE user_id = (SELECT id FROM users WHERE email = ${email})`);
+  const mailsTo = (email: string) => sentMails.filter((mail) => mail.to === email).length;
+
+  it("envoie un nouveau lien qui confirme le compte ; l'ancien ne marche plus", async () => {
+    const email = newEmail();
+    await register(email);
+    const first = tokenFromMail(email);
+    await ageLinks(email);
+
+    const response = await resend(email.toUpperCase()); // même compte, quelle que soit la casse
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
+    expect(mailsTo(email)).toBe(2);
+    const second = tokenFromMail(email);
+    expect(second).not.toBe(first);
+
+    expect((await verify(first)).statusCode).toBe(422);
+    expect((await verify(second)).statusCode).toBe(204);
+    expect((await webLogin(email)).statusCode).toBe(204);
+  });
+
+  it("même réponse que le compte existe ou non, et rien n'est envoyé pour un compte inconnu ou déjà confirmé", async () => {
+    const unknown = newEmail();
+    const verified = await verifiedAccount();
+    await ageLinks(verified);
+    const before = sentMails.length;
+    for (const email of [unknown, verified]) {
+      const response = await resend(email);
+      expect(response.statusCode).toBe(204);
+      expect(response.body).toBe("");
+    }
+    expect(sentMails.length).toBe(before);
+  });
+
+  it("au plus un lien toutes les 2 minutes pour un même compte", async () => {
+    const email = newEmail();
+    await register(email);
+    const first = tokenFromMail(email);
+    expect((await resend(email)).statusCode).toBe(204); // trop tôt : rien n'est envoyé
+    expect(mailsTo(email)).toBe(1);
+    expect((await verify(first)).statusCode).toBe(204); // le premier lien reste valable
+  });
+
+  it("un serveur mail en panne ne change rien à la réponse (204) : rien ne dit que le compte existe", async () => {
+    const email = newEmail();
+    await register(email);
+    await ageLinks(email);
+    const broken = await buildTestApp({ mailer: async () => { throw Object.assign(new Error(`refusé : ${email}`), { code: "EENVELOPE" }); } });
+    try {
+      const response = await broken.inject({ method: "POST", url: "/auth/resend-verification", payload: { email } });
+      expect(response.statusCode).toBe(204);
+    } finally {
+      await broken.close();
+    }
+  });
+
+  it("refuse un corps hors contrat (400)", async () => {
+    for (const payload of [{}, { email: "pas-un-email" }, { email: newEmail(), password: "x" }]) {
+      expect((await app.inject({ method: "POST", url: "/auth/resend-verification", payload })).statusCode).toBe(400);
+    }
   });
 });

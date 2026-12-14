@@ -94,6 +94,15 @@ describe("le reste de l'api", () => {
   });
 });
 
+describe("/auth/resend-verification", () => {
+  it(`laisse passer ${AUTH_RATE_LIMITS.resend.max} demandes, puis répond 429`, async () => {
+    const ip = freshIp();
+    const ask = () => post("/auth/resend-verification", ip, {}, { email: `inconnu-${ip}@area.test` });
+    expect(await statuses(AUTH_RATE_LIMITS.resend.max, ask)).toEqual(Array(AUTH_RATE_LIMITS.resend.max).fill(204));
+    expect((await ask()).statusCode).toBe(429);
+  });
+});
+
 describe("documentation", () => {
   const descriptionOf = (path: string) =>
     (openapiDocument.paths as Record<string, { post: { description: string; responses: Record<string, unknown> } }>)[path]!.post;
@@ -103,9 +112,11 @@ describe("documentation", () => {
     expect(descriptionOf("/auth/token").description).toContain(`${AUTH_RATE_LIMITS.token.max} requêtes par minute`);
     expect(descriptionOf("/auth/register").description)
       .toContain(`${AUTH_RATE_LIMITS.register.max} requêtes par ${AUTH_RATE_LIMITS.register.timeWindow / 60_000} minutes`);
+    expect(descriptionOf("/auth/resend-verification").description)
+      .toContain(`${AUTH_RATE_LIMITS.resend.max} requêtes par ${AUTH_RATE_LIMITS.resend.timeWindow / 60_000} minutes`);
     expect(AUTH_RATE_LIMITS.login.timeWindow).toBe(60_000);
     expect(AUTH_RATE_LIMITS.token.timeWindow).toBe(60_000);
-    for (const path of ["/auth/login", "/auth/token", "/auth/register"]) {
+    for (const path of ["/auth/login", "/auth/token", "/auth/register", "/auth/resend-verification"]) {
       expect(descriptionOf(path).responses["429"]).toBeDefined();
     }
   });
