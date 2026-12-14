@@ -7,6 +7,7 @@ import { ApiError } from '../../../shared/api/client'
 import { apiErrorMessage } from '../../../shared/api/errorMessage'
 import { paths } from '../../../app/paths'
 import { useVerifyEmail } from '../api/useVerifyEmail'
+import ResendVerification from '../components/ResendVerification'
 
 function verifyErrorMessage(error: Error, t: TFunction) {
   if (error instanceof ApiError && [400, 422].includes(error.status)) return t('auth.verifyEmail.invalidLink')
@@ -43,6 +44,8 @@ export default function VerifyEmailPage() {
       isLive
       linkLabel={t('common.backToLogin')}
       linkHref={paths.login}
-    />
+    >
+      {(!token || verifyMutation.error) && <ResendVerification />}
+    </MessageLayout>
   )
 }
