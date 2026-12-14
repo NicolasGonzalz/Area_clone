@@ -62,6 +62,24 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("n'est pas encore confirmée")
   })
 
+  it("renvoie le mail de confirmation à l'adresse saisie", async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post(loginUrl, () => HttpResponse.json(errorBody('email_not_verified'), { status: 403 })),
+      http.post('*/api/auth/resend-verification', async ({ request }) => {
+        bodies.push(await request.json())
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderRoute('/login')
+    await submitLogin()
+    await user.click(await screen.findByRole('button', { name: 'Renvoyer le mail de confirmation' }))
+
+    await waitFor(() => expect(screen.getAllByRole('status').some((node) => node.textContent?.includes('un nouveau lien vient de partir'))).toBe(true))
+    expect(bodies).toEqual([{ email: 'lea@example.com' }])
+  })
+
   it('affiche les erreurs du serveur sur le bon champ', async () => {
     server.use(
       http.post(loginUrl, () =>
