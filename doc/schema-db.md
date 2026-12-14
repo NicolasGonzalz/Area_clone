@@ -194,7 +194,10 @@ CREATE TABLE trigger_states (
   node_id      uuid PRIMARY KEY REFERENCES workflow_nodes ON DELETE CASCADE,
   cursor       jsonb,                            -- NULL = premier poll (baseline, sans déclenchement)
   next_poll_at timestamptz NOT NULL DEFAULT now(),
-  updated_at   timestamptz NOT NULL DEFAULT now()
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  last_error    text,                            -- dernier échec du poll (code stable), NULL après un poll réussi
+  last_error_at timestamptz,                     -- sa date ; les deux sont NULL ensemble (CHECK)
+  CHECK ((last_error IS NULL) = (last_error_at IS NULL))
 );
 CREATE INDEX trigger_states_due ON trigger_states (next_poll_at);
 
@@ -276,6 +279,7 @@ Code : `src/worker/polling.ts`.
    - mise à jour de `cursor` et de `next_poll_at` (intervalle de l'action : 15 s pour Discord, 30 min pour Météo, 1 min par défaut), **seulement si le curseur est toujours celui lu à la prise** : nœud supprimé, workflow désactivé ou autre worker passé entre-temps, rien n'est écrit ;
    - pour chaque élément, l'un après l'autre, `recordOccurrence` : `INSERT INTO trigger_events … ON CONFLICT DO NOTHING RETURNING id`, puis `INSERT INTO jobs (…, event_id, payload)` si une ligne revient.
 5. Un service en échec (ou trop lent) ne bloque pas les autres : l'erreur est journalisée, le curseur ne bouge pas, et le nœud est repollé à l'intervalle suivant. Un service inconnu ou une config devenue invalide : nœud mis de côté une heure.
+6. **L'échec est montré aux clients** : son code stable (jamais le message brut) et sa date sont gardés dans `trigger_states.last_error` / `last_error_at`, et exposés dans `WorkflowSummary.trigger_error` (`GET /workflows`). Sans lui, un workflow activé dont le déclencheur échoue (ex. `weather_not_configured`) ne crée aucune exécution et semble ne rien faire. L'échec est effacé au prochain poll réussi, et disparaît avec l'état à la désactivation. L'arrêt du worker n'est pas un échec, et un poll qui a perdu son bail n'écrit rien.
 
 ### Webhook (GitHub)
 
