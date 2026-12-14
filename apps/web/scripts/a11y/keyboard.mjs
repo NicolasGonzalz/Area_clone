@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { createAccount, newContext, signIn, web } from './setup.mjs'
+import { createAccount, newContext, saveResults, signIn, web } from './setup.mjs'
 
 const labels = {
   fr: {
@@ -150,5 +150,9 @@ for (const lang of ['fr', 'en']) await buildArea(browser, account, lang)
 await pages(browser, account)
 await browser.close()
 
-for (const { name, ok, detail } of results) console.log(`${ok ? 'OK   ' : 'ÉCHEC'} ${name}${detail && !ok ? ` : ${detail}` : ''}`)
+saveResults('keyboard', 'Parcours clavier du client web', [
+  `${results.filter((result) => result.ok).length} / ${results.length} étapes réussies.`,
+  '',
+  ...results.map(({ name, ok, detail }) => `- ${ok ? 'OK' : 'ÉCHEC'} : ${name}${detail && !ok ? ` (${detail})` : ''}`),
+])
 process.exitCode = results.every((result) => result.ok) ? 0 : 1
