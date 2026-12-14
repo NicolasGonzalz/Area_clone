@@ -104,7 +104,9 @@ export const workflows = pgTable("workflows", {
   name: text().notNull(),
   enabled: boolean().notNull().default(false),
   createdAt: createdAt(),
-});
+}, (t) => [
+  index("workflows_user_created").on(t.userId, t.createdAt), // liste des workflows d'un utilisateur, du plus récent
+]);
 
 export const workflowNodes = pgTable("workflow_nodes", {
   id: uuid().primaryKey().defaultRandom(),
@@ -179,6 +181,7 @@ export const jobs = pgTable("jobs", {
 }, (t) => [
   index("jobs_pending").on(t.runAt).where(sql`${t.status} = 'pending'`),
   index("jobs_running").on(t.lockedAt).where(sql`${t.status} = 'running'`),
+  index("jobs_workflow").on(t.workflowId), // désactivation (jobs en attente annulés), cascade à la suppression
   check("jobs_running_is_locked", sql`(${t.status} = 'running') = (${t.lockedAt} IS NOT NULL)`),
 ]);
 
@@ -189,7 +192,10 @@ export const runs = pgTable("runs", {
   status: runStatus().notNull(),
   startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   finishedAt: timestamp({ withTimezone: true }),
-});
+}, (t) => [
+  index("runs_workflow_started").on(t.workflowId, t.startedAt), // historique : GET /workflows/{id}/runs, du plus récent
+  index("runs_job").on(t.jobId), // fin d'un job (son run est clos avec lui), cascade à la suppression du job
+]);
 
 export const runSteps = pgTable("run_steps", {
   id: uuid().primaryKey().defaultRandom(),
