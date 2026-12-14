@@ -1,8 +1,8 @@
 # Audit axe-core du client web
 
-Résultat du 13/12/2026, généré par `npm run a11y:axe`. Ne pas modifier à la main.
+Résultat du 14/12/2026, généré par `npm run a11y:axe`. Ne pas modifier à la main.
 
-axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 108 sans aucun problème.
+axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 123 sans aucun problème.
 
 | Écran | Variante | Résultat |
 |---|---|---|
@@ -26,9 +26,9 @@ axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 108
 | builder, choix du déclencheur | fr, clair, 1440 px | 0 |
 | builder, actions d’un service | fr, clair, 1440 px | 0 |
 | builder, points à corriger | fr, clair, 1440 px | 0 |
-| builder, déclencheur | fr, clair, 1440 px | target-size (12) |
-| builder, réaction | fr, clair, 1440 px | target-size (12) |
-| builder, condition | fr, clair, 1440 px | target-size (12) |
+| builder, déclencheur | fr, clair, 1440 px | 0 |
+| builder, réaction | fr, clair, 1440 px | 0 |
+| builder, condition | fr, clair, 1440 px | 0 |
 | builder, suppression | fr, clair, 1440 px | 0 |
 | connexion | en, sombre, 1440 px | 0 |
 | connexion, erreur | en, sombre, 1440 px | 0 |
@@ -50,9 +50,9 @@ axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 108
 | builder, choix du déclencheur | en, sombre, 1440 px | 0 |
 | builder, actions d’un service | en, sombre, 1440 px | 0 |
 | builder, points à corriger | en, sombre, 1440 px | 0 |
-| builder, déclencheur | en, sombre, 1440 px | target-size (12) |
-| builder, réaction | en, sombre, 1440 px | target-size (12) |
-| builder, condition | en, sombre, 1440 px | target-size (12) |
+| builder, déclencheur | en, sombre, 1440 px | 0 |
+| builder, réaction | en, sombre, 1440 px | 0 |
+| builder, condition | en, sombre, 1440 px | 0 |
 | builder, suppression | en, sombre, 1440 px | 0 |
 | connexion | fr, clair, 375 px | 0 |
 | connexion, erreur | fr, clair, 375 px | 0 |
@@ -75,9 +75,9 @@ axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 108
 | builder, choix du déclencheur | fr, clair, 375 px | 0 |
 | builder, actions d’un service | fr, clair, 375 px | 0 |
 | builder, points à corriger | fr, clair, 375 px | 0 |
-| builder, déclencheur | fr, clair, 375 px | target-size (20) |
-| builder, réaction | fr, clair, 375 px | target-size (20) |
-| builder, condition | fr, clair, 375 px | target-size (20) |
+| builder, déclencheur | fr, clair, 375 px | 0 |
+| builder, réaction | fr, clair, 375 px | 0 |
+| builder, condition | fr, clair, 375 px | 0 |
 | builder, suppression | fr, clair, 375 px | 0 |
 | connexion | en, sombre, 375 px | 0 |
 | connexion, erreur | en, sombre, 375 px | 0 |
@@ -100,9 +100,9 @@ axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 108
 | builder, choix du déclencheur | en, sombre, 375 px | 0 |
 | builder, actions d’un service | en, sombre, 375 px | 0 |
 | builder, points à corriger | en, sombre, 375 px | 0 |
-| builder, déclencheur | en, sombre, 375 px | target-size (20) |
-| builder, réaction | en, sombre, 375 px | target-size (20) |
-| builder, condition | en, sombre, 375 px | target-size (20) |
+| builder, déclencheur | en, sombre, 375 px | 0 |
+| builder, réaction | en, sombre, 375 px | 0 |
+| builder, condition | en, sombre, 375 px | 0 |
 | builder, suppression | en, sombre, 375 px | 0 |
 | connexion | fr, sombre, 320 px | 0 |
 | connexion, erreur | fr, sombre, 320 px | 0 |
@@ -125,7 +125,7 @@ axe-core, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa. 123 contrôles, 108
 | builder, choix du déclencheur | fr, sombre, 320 px | 0 |
 | builder, actions d’un service | fr, sombre, 320 px | 0 |
 | builder, points à corriger | fr, sombre, 320 px | 0 |
-| builder, déclencheur | fr, sombre, 320 px | target-size (21) |
-| builder, réaction | fr, sombre, 320 px | target-size (21) |
-| builder, condition | fr, sombre, 320 px | target-size (21) |
+| builder, déclencheur | fr, sombre, 320 px | 0 |
+| builder, réaction | fr, sombre, 320 px | 0 |
+| builder, condition | fr, sombre, 320 px | 0 |
 | builder, suppression | fr, sombre, 320 px | 0 |
