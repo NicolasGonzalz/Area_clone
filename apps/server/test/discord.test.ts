@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { buildCatalog } from "../src/services/catalog.js";
 import { callService } from "../src/services/call.js";
-import { createDiscordService } from "../src/services/discord.js";
+import { createDiscordService, discordNonce } from "../src/services/discord.js";
 import { services } from "../src/services/registry.js";
 import type { PollingAction, Reaction } from "../src/services/types.js";
 import { JobError } from "../src/worker/errors.js";
@@ -138,6 +138,21 @@ describe("send_message", () => {
     expect(requests[0]!.method).toBe("POST");
     expect(requests[0]!.url.pathname).toBe(`/api/v10/channels/${CHANNEL}/messages`);
     expect(requests[0]!.body).toEqual({ content: "@everyone bonjour", allowed_mentions: { parse: [] } });
+  });
+
+  it("envoie un nonce imposé, tiré de la clé d'idempotence : un nouvel essai ne poste pas deux fois (ENG-RETRY)", async () => {
+    const { sendMessage, requests } = setup([{ body: msg("1") }, { body: msg("1") }, { body: msg("2") }]);
+    const withKey = (idempotencyKey: string) => ({ ...testContext(), idempotencyKey });
+    await sendMessage.execute({ channel_id: CHANNEL, content: "a" }, withKey("run-1:node_2"));
+    await sendMessage.execute({ channel_id: CHANNEL, content: "a" }, withKey("run-1:node_2"));
+    await sendMessage.execute({ channel_id: CHANNEL, content: "a" }, withKey("run-1:node_3"));
+
+    const nonces = requests.map((request) => (request.body as { nonce: string }).nonce);
+    expect(requests[0]!.body).toMatchObject({ enforce_nonce: true });
+    expect(nonces[0]).toHaveLength(25); // la limite de Discord
+    expect(nonces[0]).toBe(nonces[1]); // même nœud du même run : même nonce, Discord renvoie le message existant
+    expect(nonces[2]).not.toBe(nonces[0]);
+    expect(nonces[0]).toBe(discordNonce("run-1:node_2"));
   });
 });
 
