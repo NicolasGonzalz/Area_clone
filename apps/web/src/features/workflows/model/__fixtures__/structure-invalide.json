@@ -1,0 +1,19 @@
+{
+  "format": "area-template",
+  "version": 1,
+  "exported_at": "2026-12-14T10:00:00.000Z",
+  "workflow": {
+    "name": "Sans déclencheur",
+    "steps": [
+      {
+        "key": "node_1",
+        "service": "weather",
+        "type": "get_weather",
+        "config": {
+          "city": "{{ trigger.city }}"
+        }
+      }
+    ]
+  },
+  "sha256": "7b27148198ea2b7f887e31ff064a930b7a912044af9a745b40094f520a596a33"
+}
