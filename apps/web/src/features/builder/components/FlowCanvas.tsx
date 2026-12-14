@@ -39,8 +39,8 @@ export default function FlowCanvas() {
         edgesFocusable={false}
         elementsSelectable={false}
         fitView
-        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-        minZoom={0.1}
+        fitViewOptions={{ padding: 0.15, minZoom: 0.55, maxZoom: 1 }}
+        minZoom={0.55}
         maxZoom={1.5}
         proOptions={{ hideAttribution: true }}
         ariaLabelConfig={{
