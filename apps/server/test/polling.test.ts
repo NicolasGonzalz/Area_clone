@@ -360,3 +360,79 @@ describe("robustesse (relecture)", () => {
     expect(distinct!.count).toBe(4);
   });
 });
+
+describe("dernier échec du déclencheur (trigger_error)", () => {
+  const errorOf = async (seed: SeededWorkflow) => {
+    const [state] = await db.select({ code: triggerStates.lastError, at: triggerStates.lastErrorAt }).from(triggerStates)
+      .where(eq(triggerStates.nodeId, seed.triggerNodeId));
+    return state;
+  };
+
+  it("un poll en échec garde son code et sa date ; le poll réussi suivant l'efface", async () => {
+    let failing = true;
+    const { service } = scripted(async () => {
+      if (failing) throw new JobError("weather_not_configured");
+      return { cursor: "6", occurrences: [] };
+    });
+    const seed = await dueTrigger({ cursor: "5" });
+    const instance = poller([service]);
+
+    await instance.pollDue();
+    const failed = await errorOf(seed);
+    expect(failed!.code).toBe("weather_not_configured");
+    expect(Math.abs(failed!.at!.getTime() - Date.now())).toBeLessThan(60_000);
+    expect(await jobsOf(seed)).toEqual([]); // aucune exécution : d'où l'intérêt de montrer l'échec
+
+    failing = false;
+    await db.update(triggerStates).set({ nextPollAt: sql`now() - interval '1 second'` }).where(eq(triggerStates.nodeId, seed.triggerNodeId));
+    await instance.pollDue();
+    expect(await errorOf(seed)).toEqual({ code: null, at: null });
+  });
+
+  it("le baseline réussi efface aussi l'échec (premier poll après une panne)", async () => {
+    const { service } = scripted(async () => ({ cursor: "1", occurrences: [] }));
+    const seed = await dueTrigger();
+    await db.update(triggerStates).set({ lastError: "service_timeout", lastErrorAt: sql`now()` }).where(eq(triggerStates.nodeId, seed.triggerNodeId));
+    await poller([service]).pollDue();
+    expect(await errorOf(seed)).toEqual({ code: null, at: null });
+  });
+
+  it("une erreur quelconque garde un code stable, jamais son message (qui peut contenir un secret)", async () => {
+    const { service } = scripted(async () => { throw new Error("https://api.example/?appid=SECRET refusé"); });
+    const seed = await dueTrigger({ cursor: "5" });
+    await poller([service]).pollDue();
+    expect((await errorOf(seed))!.code).toBe("internal_error");
+  });
+
+  it("un nœud inutilisable (config invalide, type inconnu) garde aussi son échec", async () => {
+    const { service } = scripted(async () => ({ cursor: "1", occurrences: [] }));
+    const invalid = await dueTrigger({ config: { name: 42 } });
+    const unknown = await dueTrigger({ type: "disparu" });
+    await poller([service]).pollDue();
+    expect((await errorOf(invalid))!.code).toBe("invalid_config");
+    expect((await errorOf(unknown))!.code).toBe("unknown_node");
+  });
+
+  it("l'arrêt du worker n'est pas un échec du déclencheur : rien n'est gardé", async () => {
+    const stop = new AbortController();
+    const { service } = scripted(async (_cursor, { signal }) => {
+      stop.abort();
+      return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    });
+    const seed = await dueTrigger({ cursor: "5" });
+    await poller([service], { signal: stop.signal }).pollDue();
+    expect(await errorOf(seed)).toEqual({ code: null, at: null });
+  });
+
+  it("un poll qui a perdu son bail n'écrit pas d'échec", async () => {
+    const ref: { seed?: SeededWorkflow } = {};
+    const { service } = scripted(async () => {
+      // Un autre worker a repris le nœud (bail expiré) : la prise de ce poll n'est plus valable.
+      await db.update(triggerStates).set({ nextPollAt: sql`now() + interval '5 minutes'` }).where(eq(triggerStates.nodeId, ref.seed!.triggerNodeId));
+      throw new JobError("service_timeout");
+    });
+    const seed = ref.seed = await dueTrigger({ cursor: "5" });
+    await poller([service]).pollDue();
+    expect(await errorOf(seed)).toEqual({ code: null, at: null });
+  });
+});

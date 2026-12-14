@@ -8,8 +8,6 @@ export type StepNodeData = {
   type: string
   isTrigger: boolean
   location: Location | null
-  canMoveBefore: boolean
-  canMoveAfter: boolean
 }
 export type AddNodeData = { location: Location | 'trigger' }
 export type ConditionNodeData = { nodeKey: string }
@@ -36,8 +34,6 @@ function chain(reactions: Reaction[], start: { x: number; y: number }, location:
       type: reaction.type,
       isTrigger: false,
       location,
-      canMoveBefore: index > 0,
-      canMoveAfter: index < reactions.length - 1,
     },
   }))
   const add: FlowNode = {
@@ -60,7 +56,7 @@ export function layoutDraft(draft: Draft): { nodes: FlowNode[]; edges: Edge[] } 
     id: triggerKey,
     type: 'step',
     position: { x: 0, y: 0 },
-    data: { nodeKey: triggerKey, service: draft.trigger.service, type: draft.trigger.type, isTrigger: true, location: null, canMoveBefore: false, canMoveAfter: false },
+    data: { nodeKey: triggerKey, service: draft.trigger.service, type: draft.trigger.type, isTrigger: true, location: null },
   }
   const steps = chain(draft.steps, { x: columnGap, y: 0 }, 'steps')
   const nodes: FlowNode[] = [trigger, ...steps.nodes]

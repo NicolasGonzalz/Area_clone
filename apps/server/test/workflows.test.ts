@@ -254,6 +254,41 @@ describe("supprimer", () => {
   });
 });
 
+describe("dernier échec du déclencheur (trigger_error)", () => {
+  it("la liste montre l'échec d'un workflow activé, avec son code et sa date, au format du contrat", async () => {
+    const { headers } = await signedInUser();
+    const { id } = (await create(headers)).json();
+    const list = async () => (await app.inject({ method: "GET", url: "/workflows", headers })).json()[0];
+    expect((await list()).trigger_error).toBeNull(); // jamais activé
+
+    await app.inject({ method: "POST", url: `/workflows/${id}/enable`, headers });
+    expect((await list()).trigger_error).toBeNull(); // activé, pas encore d'échec
+
+    // Ce que fait le poller quand l'appel au service échoue.
+    const [trigger] = await db.select({ id: workflowNodes.id }).from(workflowNodes)
+      .where(and(eq(workflowNodes.workflowId, id), eq(workflowNodes.kind, "trigger")));
+    await db.update(triggerStates).set({ lastError: "weather_not_configured", lastErrorAt: new Date("2026-12-14T10:00:00Z") })
+      .where(eq(triggerStates.nodeId, trigger!.id));
+    const summary = await list();
+    expect(summary.trigger_error).toEqual({ code: "weather_not_configured", at: "2026-12-14T10:00:00.000Z" });
+    expect(matchesContract("WorkflowSummary", summary)).toBe(true);
+
+    // Réactiver un workflow déjà activé renvoie son échec ; le désactiver l'efface.
+    expect((await app.inject({ method: "POST", url: `/workflows/${id}/enable`, headers })).json().trigger_error)
+      .toEqual({ code: "weather_not_configured", at: "2026-12-14T10:00:00.000Z" });
+    const disabled = (await app.inject({ method: "POST", url: `/workflows/${id}/disable`, headers })).json();
+    expect(disabled.trigger_error).toBeNull();
+    expect((await list()).trigger_error).toBeNull();
+  });
+
+  it("le contrat refuse un échec sans code ou sans date", () => {
+    const base = { id: randomUUID(), name: "x", enabled: true, created_at: "2026-12-14T10:00:00Z", trigger: { service: "test", type: "manual" } };
+    expect(matchesContract("WorkflowSummary", { ...base, trigger_error: null })).toBe(true);
+    expect(matchesContract("WorkflowSummary", { ...base, trigger_error: { code: "x" } })).toBe(false);
+    expect(matchesContract("WorkflowSummary", base)).toBe(false); // le champ est toujours présent
+  });
+});
+
 describe("activer et désactiver (#37)", () => {
   const enable = (headers: Headers, id: string) => app.inject({ method: "POST", url: `/workflows/${id}/enable`, headers });
   const disable = (headers: Headers, id: string) => app.inject({ method: "POST", url: `/workflows/${id}/disable`, headers });
@@ -271,7 +306,7 @@ describe("activer et désactiver (#37)", () => {
     const response = await enable(headers, id);
     expect(response.statusCode).toBe(200);
     expect(matchesContract("WorkflowSummary", response.json())).toBe(true);
-    expect(response.json()).toMatchObject({ id, enabled: true, trigger: { service: "test", type: "manual" } });
+    expect(response.json()).toMatchObject({ id, enabled: true, trigger: { service: "test", type: "manual" }, trigger_error: null });
     const [state, ...others] = await statesOf(id);
     expect(others).toHaveLength(0);
     expect(state!.cursor).toBeNull();

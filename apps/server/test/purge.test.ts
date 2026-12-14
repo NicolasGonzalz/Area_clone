@@ -17,8 +17,10 @@ afterEach(async () => {
   await db.delete(users).where(eq(users.id, userId));
   // Les logins n'ont pas d'utilisateur : supprimés à part, même si une assertion a échoué.
   await db.delete(oauthStates).where(inArray(oauthStates.stateHash, loginRows.splice(0)));
+  await db.delete(users).where(inArray(users.id, extraUsers.splice(0)));
 });
 const loginRows: string[] = [];
+const extraUsers: string[] = [];
 afterAll(() => pool.end());
 
 const past = () => new Date(Date.now() - 1000);
@@ -27,6 +29,38 @@ const longAgo = () => new Date(Date.now() - 2 * 24 * 60 * 60_000);
 const login = (stateHash: string, expiresAt: Date) => (loginRows.push(stateHash), {
   stateHash, purpose: "login" as const, provider: "google", client: "web" as const, codeVerifier: "v", nonce: "n",
   browserBindingHash: "b", expiresAt,
+});
+
+describe("comptes jamais confirmés", () => {
+  const account = async (values: { verified: boolean; ageHours: number }) => {
+    const [user] = await db.insert(users).values({
+      email: `purge-${randomUUID()}@area.test`, passwordHash: "x", termsAcceptedAt: new Date(), termsVersion: "test",
+      emailVerifiedAt: values.verified ? new Date() : null,
+      createdAt: new Date(Date.now() - values.ageHours * 60 * 60_000),
+    }).returning({ id: users.id });
+    extraUsers.push(user!.id);
+    return user!.id;
+  };
+  const exists = async (id: string) => (await db.select().from(users).where(eq(users.id, id))).length === 1;
+
+  it("supprime un compte jamais confirmé dont le lien a expiré, garde les autres", async () => {
+    const stale = await account({ verified: false, ageHours: 30 });
+    const fresh = await account({ verified: false, ageHours: 1 });
+    const verified = await account({ verified: true, ageHours: 300 });
+    // Le cas normal : l'inscription a créé un lien, il a expiré sans être utilisé.
+    const expiredLink = await account({ verified: false, ageHours: 30 });
+    await db.insert(emailVerifications).values({ tokenHash: `e-${randomUUID()}`, userId: expiredLink, expiresAt: past() });
+    // Inscrit il y a longtemps, mais un nouveau lien vient de lui être envoyé (#126) : gardé.
+    const resent = await account({ verified: false, ageHours: 30 });
+    await db.insert(emailVerifications).values({ tokenHash: `r-${randomUUID()}`, userId: resent, expiresAt: future() });
+
+    const counts = await purgeExpiredTokens();
+    expect(counts.unverified_users).toBeGreaterThanOrEqual(1);
+    expect(await exists(stale)).toBe(false);
+    expect(await exists(expiredLink)).toBe(false);
+    expect({ fresh: await exists(fresh), verified: await exists(verified), resent: await exists(resent) })
+      .toEqual({ fresh: true, verified: true, resent: true });
+  });
 });
 
 describe("purgeExpiredTokens", () => {

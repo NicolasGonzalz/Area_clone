@@ -18,7 +18,7 @@ import { callService } from "../services/call.js";
 import type { PollingAction, Service } from "../services/types.js";
 import { recordOccurrence } from "../triggers/occurrences.js";
 import { storable } from "../shared/text.js";
-import { describeError, JobError } from "./errors.js";
+import { describeError, JobError, toStoredError } from "./errors.js";
 
 export type PollerOptions = Pick<EngineOptions, "registry" | "credentialsFor" | "authorize" | "timeoutMs"> & {
   /** Intervalle d'une action qui n'en déclare pas. */
@@ -102,8 +102,14 @@ export function createPoller(options: PollerOptions) {
   const sameClaim = (node: DueNode) =>
     and(eq(triggerStates.nodeId, node.nodeId), sql`${triggerStates.nextPollAt} = ${node.lease}::timestamptz`);
 
-  async function reschedule(node: DueNode, delayMs: number) {
-    await db.update(triggerStates).set({ nextPollAt: later(delayMs) }).where(sameClaim(node));
+  /**
+   * Prochain poll dans `delayMs`. Avec `error` (code stable) : le poll a échoué, l'échec est gardé avec sa date pour
+   * être montré aux clients (WorkflowSummary.trigger_error). Il est effacé au prochain poll réussi.
+   */
+  async function reschedule(node: DueNode, delayMs: number, error?: string) {
+    await db.update(triggerStates)
+      .set({ nextPollAt: later(delayMs), ...(error === undefined ? {} : { lastError: error, lastErrorAt: sql`now()` }) })
+      .where(sameClaim(node));
   }
 
   function findAction(node: DueNode): { service: Service; action: PollingAction } | undefined {
@@ -116,8 +122,9 @@ export function createPoller(options: PollerOptions) {
     const found = findAction(node);
     const parsed = found?.action.params.safeParse(node.config);
     if (!found || !parsed?.success) {
-      log(`polling : nœud ${node.nodeId} ignoré — ${found ? "invalid_config" : "unknown_node"}`);
-      await reschedule(node, BROKEN_NODE_RETRY_MS);
+      const code = found ? "invalid_config" : "unknown_node";
+      log(`polling : nœud ${node.nodeId} ignoré — ${code}`);
+      await reschedule(node, BROKEN_NODE_RETRY_MS, code);
       return;
     }
     const { service, action } = found;
@@ -133,9 +140,13 @@ export function createPoller(options: PollerOptions) {
       // Un curseur absent ferait de chaque poll un premier poll : le déclencheur ne se déclencherait jamais.
       if (result.cursor === null || result.cursor === undefined) throw new JobError("invalid_cursor");
     } catch (error) {
-      if (!signal?.aborted) log(`polling : nœud ${node.nodeId} (${service.id}/${action.type}) en échec — ${describeError(error)}`);
       const lasting = error instanceof JobError && LASTING_REFUSALS.has(error.code);
-      await reschedule(node, lasting ? Math.max(interval, REFUSED_NODE_RETRY_MS) : interval);
+      const delay = lasting ? Math.max(interval, REFUSED_NODE_RETRY_MS) : interval;
+      // Arrêt du worker : ce n'est pas un échec du déclencheur, rien n'est montré à l'utilisateur.
+      if (signal?.aborted) return reschedule(node, delay);
+      log(`polling : nœud ${node.nodeId} (${service.id}/${action.type}) en échec — ${describeError(error)}`);
+      // Même règle que jobs.error : un code stable, jamais le message brut (qui peut contenir un secret).
+      await reschedule(node, delay, toStoredError(error));
       return;
     }
 
@@ -147,7 +158,7 @@ export function createPoller(options: PollerOptions) {
 
     await db.transaction(async (tx) => {
       const updated = await tx.update(triggerStates)
-        .set({ cursor: storable(result.cursor), nextPollAt: later(interval), updatedAt: sql`now()` })
+        .set({ cursor: storable(result.cursor), nextPollAt: later(interval), updatedAt: sql`now()`, lastError: null, lastErrorAt: null })
         .where(and(sameClaim(node), sameCursor))
         .returning({ nodeId: triggerStates.nodeId });
       // Nœud supprimé, bail perdu ou curseur déjà avancé ailleurs : rien n'est écrit.

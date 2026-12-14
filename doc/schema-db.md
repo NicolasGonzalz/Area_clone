@@ -58,7 +58,7 @@ les `key`, donc les références ne pointent jamais vers le mauvais nœud.
 | Historique | `run_steps.node_id` en `ON DELETE SET NULL`, avec une copie de `node_key`, `service` et `type`. | Supprimer une réaction ne fait pas perdre l'historique de ses exécutions. |
 | Connexion révoquée | *Prévu, pas encore codé (#26).* Refresh refusé → `service_connections.status = 'revoked'` et désactivation des workflows qui l'utilisent, dans la même transaction. | Un workflow ne doit pas échouer à chaque poll pendant des jours. |
 | Secrets | `access_token`, `refresh_token` et `webhook_subscriptions.secret` sont chiffrés (AES-256-GCM, clé en variable d'environnement). `extra` ne contient que des données non secrètes (ex. `guild_id` Discord). Les clés globales (bot Discord, OpenWeather) sont en variables d'environnement, jamais en base. | Ce qu'un dump de la base révèle est limité (SEC-CRYPTO). |
-| Services | Cible du Final : 6 services, GitHub, Gmail, Google Calendar, Spotify, Discord (OAuth2) et Météo (clé API), A = 8, R = 6. **Implémentés au 13/12 : Météo, Discord, GitHub** (S = 3 dont 2 en OAuth2, A = 5, R = 3). Chacun a au moins une Action et une REAction. | Le sujet exige S ≥ 5 dont au moins la moitié en OAuth2, une Action et une REAction par service, et A + R ≥ 10. |
+| Services | 6 services : GitHub, Gmail, Google Calendar, Spotify, Discord (OAuth2) et Météo (clé API). Chacun a au moins une Action et une REAction. A = 8, R = 6 (cible du Final ; au 14/12 : GitHub, Discord et Météo, A = 5, R = 3). | Le sujet exige S ≥ 5 dont au moins la moitié en OAuth2, une Action et une REAction par service, et A + R ≥ 10. |
 | Identité | L'email sert de nom d'utilisateur. `oidc_provider` + `oidc_sub`, `email_verified_at`, tables `email_verifications` et `sessions`. | Le sujet demande une authentification locale (nom d'utilisateur et mot de passe) et OIDC. Un `sub` n'est unique que chez son fournisseur. |
 | Sessions | Jeton opaque haché dans `sessions`. **Web** : cookie `area_session` (HttpOnly, Secure, SameSite=Lax) + vérification de l'en-tête `Origin` sur POST/PUT/DELETE. **Mobile** : `Authorization: Bearer`. | Révocable immédiatement. Le cookie HttpOnly met le jeton hors de portée d'une faille XSS ; `Origin` protège du CSRF. |
 | Conditions d'utilisation | `users.terms_accepted_at` et `users.terms_version`, obligatoires. Case cochée à l'inscription, ou avant le bouton « Se connecter avec Google ». | Preuve RGPD : quand, et quelle version. Un compte ne peut pas exister sans conditions acceptées. |
@@ -166,6 +166,7 @@ CREATE TABLE workflows (
   enabled    boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX workflows_user_created ON workflows (user_id, created_at);   -- liste d'un utilisateur
 
 CREATE TABLE workflow_nodes (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -194,7 +195,10 @@ CREATE TABLE trigger_states (
   node_id      uuid PRIMARY KEY REFERENCES workflow_nodes ON DELETE CASCADE,
   cursor       jsonb,                            -- NULL = premier poll (baseline, sans déclenchement)
   next_poll_at timestamptz NOT NULL DEFAULT now(),
-  updated_at   timestamptz NOT NULL DEFAULT now()
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  last_error    text,                            -- dernier échec du poll (code stable), NULL après un poll réussi
+  last_error_at timestamptz,                     -- sa date ; les deux sont NULL ensemble (CHECK)
+  CHECK ((last_error IS NULL) = (last_error_at IS NULL))
 );
 CREATE INDEX trigger_states_due ON trigger_states (next_poll_at);
 
@@ -234,6 +238,7 @@ CREATE TABLE jobs (
 );
 CREATE INDEX jobs_pending ON jobs (run_at)    WHERE status = 'pending';
 CREATE INDEX jobs_running ON jobs (locked_at) WHERE status = 'running';
+CREATE INDEX jobs_workflow ON jobs (workflow_id);                      -- désactivation, cascade
 
 CREATE TABLE runs (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -243,6 +248,8 @@ CREATE TABLE runs (
   started_at  timestamptz NOT NULL DEFAULT now(),
   finished_at timestamptz
 );
+CREATE INDEX runs_workflow_started ON runs (workflow_id, started_at);  -- historique, du plus récent
+CREATE INDEX runs_job ON runs (job_id);                                -- run clos avec son job, cascade
 
 CREATE TABLE run_steps (
   id       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -276,6 +283,7 @@ Code : `src/worker/polling.ts`.
    - mise à jour de `cursor` et de `next_poll_at` (intervalle de l'action : 15 s pour Discord, 30 min pour Météo, 1 min par défaut), **seulement si le curseur est toujours celui lu à la prise** : nœud supprimé, workflow désactivé ou autre worker passé entre-temps, rien n'est écrit ;
    - pour chaque élément, l'un après l'autre, `recordOccurrence` : `INSERT INTO trigger_events … ON CONFLICT DO NOTHING RETURNING id`, puis `INSERT INTO jobs (…, event_id, payload)` si une ligne revient.
 5. Un service en échec (ou trop lent) ne bloque pas les autres : l'erreur est journalisée, le curseur ne bouge pas, et le nœud est repollé à l'intervalle suivant. Un service inconnu ou une config devenue invalide : nœud mis de côté une heure.
+6. **L'échec est montré aux clients** : son code stable (jamais le message brut) et sa date sont gardés dans `trigger_states.last_error` / `last_error_at`, et exposés dans `WorkflowSummary.trigger_error` (`GET /workflows`). Sans lui, un workflow activé dont le déclencheur échoue (ex. `weather_not_configured`) ne crée aucune exécution et semble ne rien faire. L'échec est effacé au prochain poll réussi, et disparaît avec l'état à la désactivation. L'arrêt du worker n'est pas un échec, et un poll qui a perdu son bail n'écrit rien.
 
 ### Webhook (GitHub)
 
@@ -312,7 +320,7 @@ Elles tournent dans une boucle à part des voies de jobs : un job lent ne les re
 
 - **Toutes les minutes** : les jobs `running` avec `locked_at < now() - interval '10 minutes'` passent `failed` (`jobs.error = 'interrupted'`), et leur run passe `failed`. `runs` n'a pas de colonne d'erreur : la cause est sur le job.
 - **Une fois par jour** : `DELETE FROM trigger_events WHERE received_at < now() - interval '30 days'`.
-- **Toutes les heures** : suppression des lignes expirées (`expires_at <= now()`) de `sessions`, `email_verifications` et `oidc_exchange_codes`, et de celles de `oauth_states` expirées depuis plus d'un jour (`src/worker/purge.ts`, #127). Elles sont déjà refusées à l'usage ; la purge ne fait que libérer la place. Le jour de grâce de `oauth_states` : un retour tardif de Google lit encore la demande expirée pour renvoyer l'erreur au bon client (web ou application).
+- **Toutes les heures** : suppression des comptes jamais confirmés dont aucun lien n'est encore valable (inscrits depuis plus de 24 h) : sans ça, un mail perdu bloquerait l'adresse pour toujours, et n'importe qui pourrait réserver l'adresse d'un autre. Suppression aussi des lignes expirées (`expires_at <= now()`) de `sessions`, `email_verifications` et `oidc_exchange_codes`, et de celles de `oauth_states` expirées depuis plus d'un jour (`src/worker/purge.ts`, #127). Elles sont déjà refusées à l'usage ; la purge ne fait que libérer la place. Le jour de grâce de `oauth_states` : un retour tardif de Google lit encore la demande expirée pour renvoyer l'erreur au bon client (web ou application).
 - **Refus durables au polling** (salon d'un autre serveur, connexion absente ou illisible) : le nœud est repollé dans 10 minutes au lieu de son intervalle, pour ne pas rappeler le service ni remplir les logs toutes les 15 secondes.
 
 ### Activer, désactiver, modifier un workflow
@@ -325,6 +333,7 @@ Elles tournent dans une boucle à part des voies de jobs : un job lent ne les re
 ### Connexion d'un utilisateur
 
 - **Inscription locale** : `accepted_terms` doit valoir `true` ; le compte est créé avec `terms_accepted_at = now()` et la version courante des conditions, puis le mail de confirmation est envoyé.
+- **Renvoyer le lien** (#126) : `POST /auth/resend-verification { email }` répond toujours 204 (rien ne dit si le compte existe). Pour un compte non confirmé, les anciens jetons sont supprimés et un nouveau lien part, au plus un toutes les 2 minutes par compte (plus 5 demandes par 15 minutes et par adresse IP).
 - **Login local** : web → `POST /auth/login` (cookie posé, jeton jamais dans la réponse) ; mobile → `POST /auth/token` (jeton dans la réponse).
 - **Login OIDC, web** : `/authorize?client=web` crée une ligne `oauth_states` et pose un cookie temporaire. Au callback, le `state` haché doit exister, ne pas être expiré, et correspondre au cookie du navigateur ; la ligne est supprimée (usage unique). Si le compte doit être créé, `accepted_terms` doit être vrai. Le cookie de session est posé, puis redirection vers le site.
 - **Login OIDC, mobile** (#89) : `/authorize?client=mobile&code_challenge=…[&client_state=…]`, sans cookie ; au callback, un code à usage unique (60 s) est créé dans `oidc_exchange_codes` et l'app est renvoyée vers `area://auth/callback?code=…&state=<client_state>` (ou `?error=…`). `POST /auth/oidc/exchange` supprime le code (`DELETE … RETURNING`) s'il n'est pas expiré, **puis** compare `SHA-256(code_verifier)` au `code_challenge` : un essai raté brûle le code. Session renvoyée dans le corps, jamais dans une URL. Code inconnu, expiré, déjà utilisé ou mauvais `code_verifier` : même réponse, 422 `invalid_code`.
@@ -385,8 +394,8 @@ Spotify décrivent la conception prévue pour le Final, pas du code existant.
 | Discord | **Bot unique** : jeton du bot en variable d'environnement (`DISCORD_BOT_TOKEN`). L'utilisateur l'invite sur son serveur par OAuth2 (scopes `bot identify` : son token l'identifie, le bot agit). `guild_id` dans `extra`. « Message Content Intent » activé. | `new_message` par polling (`GET /channels/{id}/messages?after=`), curseur = id du dernier message lu. Premier poll : curseur = message le plus récent (ou `0` si le salon est vide : tout message posté ensuite sera lu). Un message de forme inattendue est ignoré sans bloquer le salon. Sorties : `content`, `author`, `author_id`, `message_id`, `channel_id`, `timestamp`. | `send_message` (sorties `message_id`, `channel_id`), avec `allowed_mentions` vide : un texte venu d'un autre service ne peut notifier personne (`@everyone`, `@here`, rôles, membres). Sur un 429, attend le délai demandé (5 s au plus) et réessaie une fois. | Id du message. Sont ignorés : les messages des bots (dont le nôtre, sinon boucle) et des webhooks, les messages système, ceux sans texte. Le curseur avance quand même sur eux. `config` : `channel_id` (identifiant numérique), qui **doit appartenir au `guild_id` de l'utilisateur** (section 6, vérifié par l'api), et `content` (2000 caractères au plus, pas seulement des espaces) pour la réaction. Codes d'erreur : `discord_not_configured`, `discord_invalid_channel`, `discord_bad_request`, `discord_unauthorized`, `discord_forbidden`, `discord_channel_not_found`, `discord_rate_limited`, `discord_unavailable`, `discord_unreachable`, `discord_bad_response`. |
 | Météo (OpenWeather) | Clé API unique en variable d'environnement (`OPENWEATHER_API_KEY`), **pas** de `service_connections` | `rain_tomorrow` (pluie prévue le lendemain, API de prévisions) et `temp_above` (température actuelle au-dessus d'un seuil), par polling | `get_weather` (produit `city`, `temp`, `description`, `humidity` pour les étapes suivantes) | Date concernée (`2026-12-09`), en heure locale de la ville : un seul déclenchement par jour et par nœud. `config` : ville, seuil pour `temp_above`, langue (`fr` par défaut). Deux actions plutôt qu'une action avec un paramètre « condition » : chaque formulaire n'a que des champs utiles, et le JSON Schema publié correspond exactement à ce que l'api accepte. Codes d'erreur : `weather_not_configured`, `weather_unauthorized`, `weather_city_not_found`, `weather_rate_limited`, `weather_unavailable`, `weather_unreachable`, `weather_bad_response`. |
 
-Compte visé au Final : S = 6 dont 5 en OAuth2, A = 8, R = 6, soit A + R = 14 ≥ 2 × 4 + 2.
-Compte au 13/12 (MVP) : S = 3 dont 2 en OAuth2, A = 5, R = 3, soit A + R = 8.
+Compte visé au Final : S = 6 dont 5 en OAuth2, A = 8, R = 6, soit A + R = 14 ≥ 2 × 4 + 2. Fait au 14/12/2026 : GitHub,
+Discord et Météo (S = 3 dont 2 en OAuth2, A = 5, R = 3) ; Gmail, Google Calendar et Spotify sont prévus au Final.
 
 **Réserve sur `get_weather`** : le sujet définit une REAction comme une tâche effectuée *dans* le service, et lire la
 météo n'en est pas vraiment une. Il faut la montrer dans un vrai cas d'usage (« chaque matin, événement de

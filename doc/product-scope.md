@@ -25,7 +25,7 @@ vraiment eu.
 | Google Calendar | Réunions, soutenances, rendus | OAuth2 Google, connexion séparée de Gmail | `event_starting_soon` | `create_event` |
 | Discord | Canal de discussion de l'équipe | Bot invité par OAuth2 | `new_message` | `send_message` |
 | Spotify | Musique perso et playlist commune | OAuth2 | `track_liked` | `add_to_playlist` |
-| Météo (OpenWeather) | Savoir s'il faut prévoir un trajet ou un parapluie | Clé API serveur | `weather_condition` | `get_weather` (fournit des données) |
+| Météo (OpenWeather) | Savoir s'il faut prévoir un trajet ou un parapluie | Clé API serveur | `rain_tomorrow`, `temp_above` | `get_weather` (fournit des données) |
 
 Gmail et Calendar sont deux connexions séparées, même si elles passent par Google : chacune ne demande que les droits
 dont elle a besoin. Un utilisateur peut relier son agenda sans donner l'accès à ses mails.
@@ -34,15 +34,17 @@ Le détail technique (détection, déduplication, jetons) est dans [schema-db.md
 
 ## Le compte
 
-| Exigence (4 membres) | Minimum | Nous |
-|---|---|---|
-| Services S | ≥ 5 | **6** |
-| … dont avec accès accordé par OAuth2 | ≥ moitié (3) | **5** (GitHub, Gmail, Calendar, Spotify, Discord) |
-| Actions + REActions | ≥ 10 | **13** (7 + 6) |
+Cible du Final, et état au 14/12/2026 (Gmail, Calendar et Spotify sont prévus au Final, voir [planning.md](planning.md)) :
+
+| Exigence (4 membres) | Minimum | Cible (Final) | Fait au 14/12 |
+|---|---|---|---|
+| Services S | ≥ 5 | **6** | 3 (GitHub, Discord, Météo) |
+| … dont avec accès accordé par OAuth2 | ≥ moitié (3) | **5** (GitHub, Gmail, Calendar, Spotify, Discord) | 2 (GitHub, Discord) |
+| Actions + REActions | ≥ 10 | **14** (8 + 6) | 8 (5 + 3) |
 
 **Réserve assumée sur `get_weather`.** Le sujet définit une REAction comme une tâche effectuée *dans* le service. Lire
 la météo n'agit sur rien : c'est un nœud qui **fournit des données** aux nœuds suivants (`temp`, `description`,
-`humidity`). Nous ne le comptons donc pas comme REAction au sens strict. Sans lui, A + R = 12, toujours au-dessus du
+`humidity`). Nous ne le comptons donc pas comme REAction au sens strict. Sans lui, A + R = 13, toujours au-dessus du
 minimum. De même, Discord passe par l'invitation d'un bot : c'est bien un consentement OAuth2, mais le bot agit avec
 son propre jeton. Sans Discord, nous restons à 4 services OAuth2 sur 6.
 
@@ -57,7 +59,7 @@ Une par service, chacune liée à un problème du tableau du début.
 | 3 | Un mail arrive d'un encadrant (Gmail `new_mail`, filtre sur l'expéditeur) | Message dans `#projet` avec le sujet | L'info arrive là où l'équipe se parle. |
 | 4 | Une réunion commence dans 30 min (Calendar `event_starting_soon`) | Message dans `#projet` avec le titre et le lien | Rappel commun, sans que chacun règle son alarme. |
 | 5 | Un message contient `!rdv` dans `#projet` (Discord `new_message`) | Événement créé dans l'agenda (Calendar `create_event`) | Les rendez-vous décidés sur Discord ne se perdent plus. |
-| 6 | Il va pleuvoir demain (Météo `weather_condition`) | Mail de rappel le soir (Gmail `send_mail`) | Prévoir le trajet la veille. |
+| 6 | Il va pleuvoir demain (Météo `rain_tomorrow`) | Mail de rappel le soir (Gmail `send_mail`) | Prévoir le trajet la veille. |
 | 7 | Un membre aime un morceau (Spotify `track_liked`) | Ajout à la playlist commune (Spotify `add_to_playlist`) | La playlist du groupe se remplit toute seule. |
 
 ## Workflow de démo 1 : un bug est signalé

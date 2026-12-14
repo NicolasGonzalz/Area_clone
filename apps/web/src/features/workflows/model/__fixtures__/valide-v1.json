@@ -1,0 +1,55 @@
+{
+  "format": "area-template",
+  "version": 1,
+  "exported_at": "2026-12-14T10:00:00.000Z",
+  "workflow": {
+    "name": "Alerte chaleur",
+    "trigger": {
+      "service": "weather",
+      "type": "temp_above",
+      "config": {
+        "city": "Paris",
+        "threshold": 30
+      }
+    },
+    "steps": [
+      {
+        "key": "node_1",
+        "service": "weather",
+        "type": "get_weather",
+        "config": {
+          "city": "{{ trigger.city }}"
+        }
+      }
+    ],
+    "condition": {
+      "key": "node_2",
+      "ref": "trigger.temp",
+      "operator": "greater_than",
+      "value": "35",
+      "then": [
+        {
+          "key": "node_3",
+          "service": "discord",
+          "type": "send_message",
+          "config": {
+            "channel_id": "123456789012345678",
+            "content": "Canicule : {{ trigger.temp }} °C à {{ trigger.city }}"
+          }
+        }
+      ],
+      "else": [
+        {
+          "key": "node_4",
+          "service": "discord",
+          "type": "send_message",
+          "config": {
+            "channel_id": "123456789012345678",
+            "content": "Il fait {{ trigger.temp }} °C"
+          }
+        }
+      ]
+    }
+  },
+  "sha256": "7b27148198ea2b7f887e31ff064a930b7a912044af9a745b40094f520a596a33"
+}

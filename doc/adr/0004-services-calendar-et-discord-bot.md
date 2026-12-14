@@ -1,7 +1,7 @@
 # ADR-0004 : Google Calendar remplace Timer, Discord passe par un bot
 
 - **Date** : 01/12/2026
-- **Statut** : Acceptée, révisée le 12/12/2026 : Discord par bot implémenté ; Google Calendar reporté au Final (voir la révision ci-dessous)
+- **Statut** : Acceptée. Faits : Discord (bot), Météo, et GitHub. Gmail, Google Calendar et Spotify : au Final.
 - **Décidé par** : le groupe
 
 ## Pourquoi un ADR
@@ -36,3 +36,11 @@ Révision du 12/12/2026 : services du MVP = Météo, Discord, GitHub (au lieu de
 - Le jeton du bot Discord est global (variable d'environnement), jamais en base.
 - **Risque de sécurité à traiter** : le bot est présent sur les serveurs de tous les utilisateurs. À l'enregistrement d'un workflow, l'api doit vérifier que le salon appartient au serveur Discord de l'utilisateur. Sinon, on pourrait lire ou poster chez quelqu'un d'autre. Précisé le 08/12/2026 : `channel_id` ne peut pas contenir de référence `{{ }}`, et le worker refait la vérification avant chaque appel (voir [schema-db.md](../schema-db.md), section 6).
 - Le bot ignore ses propres messages, sinon un workflow « message → poster un message » boucle.
+
+## Révision du 14/12/2026 : état des intégrations
+- **Fait** : Discord par un bot unique (`new_message` par polling, `send_message`), avec la vérification que chaque salon
+  est sur le serveur de l'utilisateur (#128) ; Météo (`rain_tomorrow`, `temp_above`, `get_weather`) ; GitHub, qui n'était
+  pas dans cet ADR mais dans la liste de départ (`new_issue` et `new_push` par webhook, `create_issue`).
+- **Reporté au Final** (décision du 02/12, [planning.md](../planning.md)) : Gmail, Google Calendar et Spotify. Le
+  catalogue compte aujourd'hui S = 3 (dont 2 en OAuth2) et A + R = 8 ; la cible du Final reste celle de
+  [product-scope.md](../product-scope.md).

@@ -15,7 +15,7 @@
 //   npx tsx --env-file=.env test/manual/demo-workflow.ts --status  affiche les derniers runs
 //   npx tsx --env-file=.env test/manual/demo-workflow.ts --remove  supprime l'utilisateur de démo et son workflow
 // Puis lancer le worker (npm run dev:worker) et écrire « météo ? » dans le salon.
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, pool } from "../../src/db/client.js";
 import { z } from "zod";
 import { runs, runSteps, serviceConnections, triggerStates, users, workflowNodes, workflows } from "../../src/db/schema.js";
@@ -65,10 +65,13 @@ if (mode === "--remove") {
   if (!userId) {
     // Compte technique sans mot de passe utilisable : la valeur n'est pas un hash argon2, tout login échoue.
     const [user] = await db.insert(users).values({
-      email: DEMO_EMAIL, passwordHash: "demo-sans-connexion", termsAcceptedAt: new Date(), termsVersion: "demo",
+      email: DEMO_EMAIL, passwordHash: "demo-sans-connexion", emailVerifiedAt: new Date(), termsAcceptedAt: new Date(), termsVersion: "demo",
     }).returning({ id: users.id });
     userId = user!.id;
   }
+  // Confirmé, même s'il a été créé par une ancienne version du script : la purge du worker supprime les comptes
+  // jamais confirmés au bout de 24 h, et ce compte ne reçoit jamais de mail.
+  await db.update(users).set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, userId));
   await db.delete(workflows).where(eq(workflows.userId, userId)); // recrée proprement à chaque lancement
 
   // Connexion Discord, comme au retour OAuth : le serveur (guild) est lu chez Discord, ici celui du salon de test.

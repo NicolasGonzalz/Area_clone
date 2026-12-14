@@ -5,8 +5,9 @@ quel outil, sur quels écrans, ce qui a été corrigé et ce qui reste.
 
 ## Client web
 
-Audit du 11/12/2026, rejoué le 13/12/2026 sur le front entièrement branché au vrai serveur (contrat 0.7.0) :
-connexion, inscription, `/me`, catalogue, services connectés, workflows et historique des exécutions.
+Audit du 11/12/2026, rejoué le 13/12/2026 sur le front entièrement branché au vrai serveur, puis le 14/12/2026
+(contrat 0.8.0) après la correction de la taille des cibles du builder : connexion, inscription, `/me`,
+catalogue, services connectés, workflows et historique des exécutions.
 
 ### Méthode
 
@@ -31,9 +32,13 @@ npm run a11y:keyboard   # parcours clavier
 ```
 
 Les scripts sont dans [apps/web/scripts/a11y/](../apps/web/scripts/a11y/). Ils créent un vrai compte et le
-confirment avec le mail reçu dans Mailpit.
+confirment avec le mail reçu dans Mailpit. Chaque lancement enregistre son résultat complet dans
+[apps/web/scripts/a11y/results/](../apps/web/scripts/a11y/results/) :
 
-### Résultats axe : 123 contrôles, 108 sans aucun problème
+- [axe.md](../apps/web/scripts/a11y/results/axe.md) : le tableau axe-core, écran par écran et variante par variante ;
+- [keyboard.md](../apps/web/scripts/a11y/results/keyboard.md) : chaque étape du parcours au clavier.
+
+### Résultats axe : 123 contrôles, 123 sans aucun problème
 
 `0` : aucune violation axe, un seul `h1`, un `<main>`, titre et langue corrects, pas de défilement horizontal.
 Le menu ouvert n'existe que sur téléphone.
@@ -60,16 +65,15 @@ Le menu ouvert n'existe que sur téléphone.
 | builder, choix du déclencheur | 0 | 0 | 0 | 0 | 0 |
 | builder, actions d’un service | 0 | 0 | 0 | 0 | 0 |
 | builder, points à corriger | 0 | 0 | 0 | 0 | 0 |
-| builder, déclencheur | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
-| builder, réaction | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
-| builder, condition | target-size (12) | target-size (12) | target-size (20) | target-size (20) | target-size (21) |
+| builder, déclencheur | 0 | 0 | 0 | 0 | 0 |
+| builder, réaction | 0 | 0 | 0 | 0 | 0 |
+| builder, condition | 0 | 0 | 0 | 0 | 0 |
 | builder, suppression | 0 | 0 | 0 | 0 | 0 |
 | Mes AREA, menu ouvert | - | - | 0 | 0 | 0 |
 
-Les 15 contrôles restants sont tous la même règle, `target-size` (critère 2.5.8, cibles d'au moins 24 × 24 px),
-sur les petits boutons ◀ ▶ ✕ des étapes du canvas, présents dès qu'une AREA enregistrée est ouverte. Le 11/12,
-« builder, déclencheur » était compté à 0 par erreur : le script auditait une autre page. Corrigé le 13/12. Voir
-« Non corrigé ».
+Jusqu'au 13/12, 15 contrôles échouaient sur la même règle, `target-size` (critère 2.5.8, cibles d'au moins
+24 × 24 px), dans le canvas du builder. Corrigé le 14/12, voir « Corrigé pendant l'audit ». Le 11/12,
+« builder, déclencheur » était compté à 0 par erreur : le script auditait une autre page. Corrigé le 13/12.
 
 ### Clavier
 
@@ -115,7 +119,8 @@ Les états (AREA active ou en pause, exécution réussie ou échouée, service c
 | 2.4.3 Parcours du focus | Chaque lien dessiné entre deux étapes était un arrêt de tabulation, avec un nom technique en anglais (« Edge from trigger to node_1 ») | Builder | Liens retirés du parcours clavier et masqués aux lecteurs d'écran (`FlowCanvas.tsx`, `layout.ts`) |
 | 2.4.3 Parcours du focus | Chaque étape demandait deux Tab (son cadre, puis son bouton) | Builder | Un seul arrêt par étape (`FlowCanvas.tsx`) |
 | 1.3.1 Information et relations | La branche d'une réaction (OUI ou NON) n'était donnée que par sa position | Builder | La branche est dans le nom : « Réaction · node_2 · OUI » (`StepNode.tsx`, `layout.ts`) |
-| 2.5.8 Taille des cibles | Les boutons ◀ ▶ ✕ des étapes descendent à 16 × 14 px quand le canvas dézoome | Builder | Les mêmes actions en taille normale dans le panneau de l'étape (`StepActions.tsx`) |
+| 2.5.8 Taille des cibles | Les boutons ◀ ▶ ✕ des étapes descendaient à 16 × 14 px quand le canvas dézoome, et sur téléphone le canvas dézoomait à 14 % : même les boutons « + » faisaient 6 px | Builder | Boutons ◀ ▶ ✕ retirés du canvas : les mêmes actions sont en taille normale dans le panneau de l'étape (`StepActions.tsx`). Zoom minimal du canvas à 55 %, où le plus petit bouton (« + ») fait 24 px (`FlowCanvas.tsx`) |
+| 2.4.11 Focus non masqué | Avec un zoom minimal, une étape peut être hors du canvas : au clavier, elle recevait le focus sans être visible | Builder | Le canvas se recentre sur l'étape qui reçoit le focus (`hooks/useRevealOnFocus.ts`) |
 | 2.4.1 Contourner des blocs | Pas de moyen de sauter le menu | Pages connectées | Lien « Aller au contenu » en premier (`AppShell.tsx`) |
 | 4.1.2 Nom, rôle et valeur | Sans champ choisi, les boutons de valeurs s'appelaient « Insérer trigger.city dans « » » | Builder | « Insérer trigger.city » tant qu'aucun champ n'est choisi (`ValueChips.tsx`) |
 
@@ -123,8 +128,7 @@ Les états (AREA active ou en pause, exécution réussie ou échouée, service c
 
 | Critère WCAG | Problème | Écran | Pourquoi | Contournement |
 |---|---|---|---|---|
-| 2.5.8 Taille des cibles | axe signale les boutons ◀ ▶ ✕ du canvas, plus petits que 24 px quand l'AREA a beaucoup d'étapes | Builder | Le canvas dézoome pour tout afficher. Le critère prévoit une exception quand la même action existe avec une cible assez grande sur la page, ce qui est le cas | « Déplacer avant », « Déplacer après » et « Supprimer l'étape » en taille normale dans le panneau |
-| Lisibilité (pas un échec AA) | Sur une AREA longue, le texte des étapes devient petit au zoom par défaut | Builder | Même cause | Panneau en taille normale pour l'étape sélectionnée, boutons Zoomer / Dézoomer utilisables au clavier, zoom du navigateur |
+| Vue d'ensemble (pas un échec AA) | Une AREA longue ne tient plus en entier dans le canvas, surtout sur téléphone | Builder | Conséquence du zoom minimal de 55 %, choisi pour que les cibles restent assez grandes | Faire glisser le canvas ; au clavier, il se recentre sur l'étape qui a le focus ; l'ordre et la branche de chaque étape sont dans son nom |
 | 3.3.2 Étiquettes | Les champs des étapes s'appellent comme la clé technique (`city`, `channel_id`) | Builder | Le contrat ne donne pas encore de libellé traduit par paramètre | Description de l'action affichée au-dessus des champs ; demandé à l'équipe serveur |
 | Non vérifié | Test avec un vrai lecteur d'écran (NVDA, Orca, VoiceOver) | Connexion, builder | Pas fait pendant cet audit | L'arbre d'accessibilité lu par Playwright donne des noms complets ; à faire avant la soutenance finale |
 | Non vérifié | Lighthouse | Tous | Pas lancé : axe couvre les mêmes règles automatiques | |

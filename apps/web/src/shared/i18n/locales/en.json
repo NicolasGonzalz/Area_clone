@@ -128,6 +128,10 @@
     "title": "My AREA",
     "summary": "{{total}} workflows · {{active}} active",
     "newWorkflow": "New AREA",
+    "importWorkflow": "Import an AREA",
+    "export": "Export",
+    "exportNamed": "Export “{{name}}”",
+    "exportError": "The export did not work: {{message}}",
     "runs7Days": "Runs (7 days)",
     "successRate": "Success rate",
     "connectedServices": "Connected services",
@@ -175,6 +179,40 @@
     "input": "Values sent",
     "output": "Result",
     "error": "Error: {{error}}"
+  },
+  "templates": {
+    "import": {
+      "pageTitle": "Import an AREA - AREA",
+      "title": "Import an AREA",
+      "subtitle": "Choose a file exported from AREA. It contains no credentials: the AREA will use your own connected services.",
+      "choose": "Choose a file",
+      "submit": "Import"
+    },
+    "preview": {
+      "trigger": "Trigger",
+      "reactions": "Reactions",
+      "condition": "Condition",
+      "yes": "Yes",
+      "no": "No",
+      "services": "Services used",
+      "note": "Settings (city, Discord channel, GitHub repository…) are kept as they are: check them in the builder after the import."
+    },
+    "state": {
+      "connected": "Connected",
+      "builtIn": "No connection needed",
+      "missing": "To connect",
+      "unknown": "Unknown on this server"
+    },
+    "missing": "Nothing was created. Services to connect or unknown: {{services}}.",
+    "goToServices": "Connect my services",
+    "errors": {
+      "tooLarge": "This file is too large to be an AREA template (1 MB max).",
+      "notJson": "This file is not readable JSON.",
+      "notTemplate": "This file is not an AREA template.",
+      "newerVersion": "This template comes from a newer version of AREA: update AREA to import it.",
+      "invalid": "This template is incomplete or malformed. Nothing was created.",
+      "modified": "This template was changed after it was exported. Nothing was created."
+    }
   },
   "services": {
     "pageTitle": "Services - AREA",
@@ -277,10 +315,7 @@
       "trigger": "Trigger",
       "reaction": "Reaction",
       "condition": "Condition",
-      "hasIssue": "To fix",
-      "moveUp": "Move {{key}} earlier",
-      "moveDown": "Move {{key}} later",
-      "remove": "Remove {{key}}"
+      "hasIssue": "To fix"
     },
     "panel": {
       "selected": "Selected step · {{key}}",

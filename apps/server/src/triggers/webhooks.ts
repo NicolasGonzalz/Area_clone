@@ -64,6 +64,7 @@ export type ActiveSubscription = {
 /**
  * L'abonnement d'un nœud déclencheur, secret déchiffré, ou null s'il n'existe pas, n'est pas de ce service, ou si
  * son workflow est désactivé : un envoi reçu après la désactivation est refusé (404), rien n'est écrit.
+ * Lève UnreadableSecretError si le secret ne se déchiffre plus.
  */
 export async function findActiveSubscription(executor: Executor, service: string, nodeId: string,
   cipher: TokenCipher): Promise<ActiveSubscription | null> {
@@ -79,5 +80,12 @@ export async function findActiveSubscription(executor: Executor, service: string
       eq(workflowNodes.kind, "trigger"), eq(workflows.enabled, true),
     ));
   if (!row) return null;
-  return { ...row, secret: cipher.decrypt(row.secret) };
+  try {
+    return { ...row, secret: cipher.decrypt(row.secret) };
+  } catch {
+    throw new UnreadableSecretError(); // jamais le détail du chiffrement
+  }
 }
+
+/** Le secret d'un abonnement ne se déchiffre plus (clé retirée de TOKEN_ENCRYPTION_OLD_KEYS, valeur modifiée). */
+export class UnreadableSecretError extends Error {}

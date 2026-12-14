@@ -12,6 +12,7 @@ import AuthCallbackPage from '../features/auth/pages/AuthCallbackPage'
 import LegalPage from '../features/legal/pages/LegalPage'
 import WorkflowsPage from '../features/workflows/pages/WorkflowsPage'
 import RunsPage from '../features/workflows/pages/RunsPage'
+import ImportPage from '../features/workflows/pages/ImportPage'
 import ServicesPage from '../features/services/pages/ServicesPage'
 import SettingsPage from '../features/auth/pages/SettingsPage'
 import { paths } from './paths'
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: paths.workflows, element: <WorkflowsPage /> },
               { path: paths.workflowRuns(':workflowId'), element: <RunsPage /> },
+              { path: paths.workflowImport, element: <ImportPage /> },
               { path: paths.services, element: <ServicesPage /> },
               { path: paths.settings, element: <SettingsPage /> },
             ],
