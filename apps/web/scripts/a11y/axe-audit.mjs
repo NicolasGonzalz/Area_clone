@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { chromium } from 'playwright'
-import { createAccount, newContext, signIn, web } from './setup.mjs'
+import { createAccount, newContext, saveResults, signIn, web } from './setup.mjs'
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -117,6 +117,10 @@ for (const variant of variants) {
 await browser.close()
 
 const clean = rows.filter(([, , problems]) => problems.length === 0).length
-console.log(`axe-core, tags ${wcagTags.join(', ')}. ${rows.length} contrôles, ${clean} sans aucun problème.\n`)
-console.log('| Écran | Variante | Résultat |\n|---|---|---|')
-for (const [screen, variant, problems] of rows) console.log(`| ${screen} | ${variant} | ${problems.length ? problems.join(', ') : '0'} |`)
+saveResults('axe', 'Audit axe-core du client web', [
+  `axe-core, tags ${wcagTags.join(', ')}. ${rows.length} contrôles, ${clean} sans aucun problème.`,
+  '',
+  '| Écran | Variante | Résultat |',
+  '|---|---|---|',
+  ...rows.map(([screen, variant, problems]) => `| ${screen} | ${variant} | ${problems.length ? problems.join(', ') : '0'} |`),
+])
