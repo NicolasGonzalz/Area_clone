@@ -122,6 +122,22 @@ describe('WorkflowsPage', () => {
     expect(await screen.findByText('google_drive : accès révoqué')).toBeInTheDocument()
   })
 
+  it("signale un déclencheur en échec avec sa raison", async () => {
+    server.use(
+      http.get(workflowsUrl, () =>
+        HttpResponse.json([
+          { ...workflow, trigger_error: { code: 'weather_not_configured', at: '2026-12-14T10:00:00Z' } },
+          { ...workflow, id: '22222222-2222-2222-2222-222222222222', name: 'Autre', trigger_error: { code: 'new_code', at: '2026-12-14T10:00:00Z' } },
+        ]),
+      ),
+    )
+    renderRoute('/workflows')
+
+    expect(await screen.findByText(/Le déclencheur ne marche pas : la clé OpenWeather n'est pas configurée sur le serveur/)).toBeInTheDocument()
+    expect(screen.getByText(/Le déclencheur ne marche pas : erreur inconnue \(new_code\)/)).toBeInTheDocument()
+    expect(screen.getByText('À corriger').parentElement).toHaveTextContent('« Mail vers Discord » : déclencheur en échec')
+  })
+
   it('propose de réessayer quand le serveur est injoignable', async () => {
     server.use(http.get(workflowsUrl, () => HttpResponse.error()))
     renderRoute('/workflows')
