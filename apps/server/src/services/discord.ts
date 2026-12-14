@@ -6,6 +6,7 @@
 // donc appartenir au serveur de l'utilisateur, ce que ce service ne peut pas savoir seul (il ne connaît pas
 // l'utilisateur). C'est à l'api de le vérifier à l'enregistrement, en refusant toute référence `{{ }}` dans
 // `channel_id`, et au worker de le revérifier à l'exécution (#128, doc/schema-db.md, section 6).
+import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { JobError } from "../worker/errors.js";
@@ -70,6 +71,11 @@ function retryAfterMs(response: Response): number | undefined {
 }
 
 const text = (fr: string, en: string) => ({ fr, en });
+
+/** Nonce Discord (25 caractères au plus) tiré de la clé d'idempotence : la même clé donne toujours le même nonce. */
+export function discordNonce(idempotencyKey: string): string {
+  return createHash("sha256").update(idempotencyKey).digest("base64url").slice(0, 25);
+}
 
 /** Appel à l'API Discord avec le jeton du bot, réponse validée par `schema`. */
 export type DiscordRequest = <T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, body?: unknown) => Promise<T>;
@@ -203,12 +209,16 @@ export function createDiscordService(dependencies: DiscordDependencies = {}): Se
       { key: "message_id", type: "string", description: text("Identifiant du message envoyé", "Sent message id") },
       { key: "channel_id", type: "string", description: text("Identifiant du salon", "Channel id") },
     ],
-    async execute(config, { signal }: CallContext) {
+    async execute(config, { signal, idempotencyKey }: CallContext) {
       const channel = checkedChannel(config.channel_id);
       // `allowed_mentions` vide : un texte venu d'un mail ou d'un autre service ne peut notifier personne.
       const sent = await request(`/channels/${channel}/messages`, message, signal, {
         content: config.content,
         allowed_mentions: { parse: [] },
+        // Idempotence (ENG-RETRY) : avec `enforce_nonce`, si le bot a déjà posté un message avec ce nonce dans les
+        // dernières minutes, Discord renvoie ce message au lieu d'en créer un second. Un essai repris après un worker
+        // tué entre l'envoi et l'enregistrement ne poste donc pas deux fois.
+        ...(idempotencyKey === undefined ? {} : { nonce: discordNonce(idempotencyKey), enforce_nonce: true }),
       });
       return { message_id: sent.id, channel_id: sent.channel_id };
     },
