@@ -9,7 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import type { WebhookHeaders } from "../../services/types.js";
 import { recordOccurrence } from "../../triggers/occurrences.js";
-import { findActiveSubscription, findWebhookAction } from "../../triggers/webhooks.js";
+import { findActiveSubscription, findWebhookAction, UnreadableSecretError } from "../../triggers/webhooks.js";
 import type { AppConfig } from "../app.js";
 import { operationSchema } from "../contract.js";
 import { ApiError } from "../errors.js";
@@ -37,7 +37,15 @@ export async function registerWebhookRoutes(app: FastifyInstance, config: AppCon
     const schema = Object.fromEntries(Object.entries(operationSchema("receiveGithubWebhook")).filter(([part]) => part !== "body"));
     scope.post<{ Params: WebhookParams }>("/webhooks/github/:nodeId", { schema }, async (request, reply) => {
       const { nodeId } = request.params;
-      const subscription = await findActiveSubscription(db, "github", nodeId, config.tokenCipher);
+      let subscription: Awaited<ReturnType<typeof findActiveSubscription>>;
+      try {
+        subscription = await findActiveSubscription(db, "github", nodeId, config.tokenCipher);
+      } catch (error) {
+        if (!(error instanceof UnreadableSecretError)) throw error;
+        // Aucune signature ne peut être vérifiée : traité comme un webhook inconnu, signalé dans les logs.
+        request.log.error({ nodeId }, "webhook refusé : secret illisible (clé de chiffrement retirée ?)");
+        subscription = null;
+      }
       const action = subscription && findWebhookAction(config.services, "github", subscription.type);
       if (!subscription || !action) throw new ApiError(404, "not_found", "Webhook inconnu");
 
@@ -55,6 +63,10 @@ export async function registerWebhookRoutes(app: FastifyInstance, config: AppCon
         body = JSON.parse(raw.toString("utf8"));
       } catch {
         throw new ApiError(400, "invalid_request", "Le corps n'est pas du JSON");
+      }
+      // Le contrat attend un objet JSON, comme tout ce qu'envoie GitHub.
+      if (body === null || typeof body !== "object" || Array.isArray(body)) {
+        throw new ApiError(400, "invalid_request", "Le corps doit être un objet JSON");
       }
       // La config a été validée à l'activation ; relue ici, elle n'est utilisée que si elle est toujours valide.
       const nodeConfig = action.params.safeParse(subscription.config);
