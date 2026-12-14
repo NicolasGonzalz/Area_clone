@@ -1,6 +1,7 @@
 // File de jobs dans Postgres, sans broker (doc/schema-db.md, section 5).
 //
-// Un job passe par : pending -> running -> done | failed.
+// Un job passe par : pending -> running -> done | failed. Un échec passager le remet `pending`, avec un délai, tant
+// que la politique de retry le permet (ENG-RETRY, src/worker/retry.ts) ; un job `failed` est la dead letter.
 // La prise utilise FOR UPDATE SKIP LOCKED : plusieurs workers peuvent tourner en même temps,
 // chacun saute les lignes verrouillées par les autres, et aucun job n'est pris deux fois
 // (prouvé dans poc/persistence : 0 job traité deux fois, contre 1 998 pour le contrôle naïf).
@@ -14,17 +15,23 @@ import { db } from "../db/client.js";
 import type { Transaction } from "../db/executor.js";
 import { jobs, runs, triggerEvents } from "../db/schema.js";
 import { toStoredError } from "./errors.js";
+import { NO_RETRY, retryDelayMs, shouldRetry, type RetryPolicy } from "./retry.js";
 
 export type ClaimedJob = {
   id: string;
   workflowId: string;
   payload: unknown;
-  /** Numéro de cette tentative, à partir de 1. Identifie la prise : voir finishJob. */
+  /** Numéro de cette tentative, à partir de 1 (remis à zéro par un rejeu depuis la dead letter). */
   attempts: number;
+  /** Identifiant de cette prise, tiré au hasard à chaque prise : voir finishJob. */
+  claimId: string;
 };
 
-/** `error` est un code sûr à stocker (voir errors.ts). */
-export type JobOutcome = { status: "done" } | { status: "failed"; error: string };
+/**
+ * `error` est un code sûr à stocker (voir errors.ts). `retry` : le job repasse `pending` et sera repris dans
+ * `delayMs`, son run reste ouvert (la tentative suivante le reprend là où il s'est arrêté).
+ */
+export type JobOutcome = { status: "done" } | { status: "failed"; error: string } | { status: "retry"; error: string; delayMs: number };
 
 /**
  * Ce que renvoie l'exécution d'un job. `closeInTransaction` permet au moteur de clore son run
@@ -52,31 +59,46 @@ export async function claimNextJob(): Promise<ClaimedJob | null> {
 
     const [claimed] = await tx
       .update(jobs)
-      .set({ status: "running", lockedAt: sql`now()`, attempts: sql`${jobs.attempts} + 1` })
+      .set({ status: "running", lockedAt: sql`now()`, attempts: sql`${jobs.attempts} + 1`, claimId: sql`gen_random_uuid()` })
       .where(eq(jobs.id, next.id))
-      .returning({ id: jobs.id, workflowId: jobs.workflowId, payload: jobs.payload, attempts: jobs.attempts });
-    return claimed ?? null;
+      .returning({ id: jobs.id, workflowId: jobs.workflowId, payload: jobs.payload, attempts: jobs.attempts, claimId: jobs.claimId });
+    return claimed ? { ...claimed, claimId: claimed.claimId! } : null;
   });
 }
+
+/** La ligne de ce job, seulement si elle est toujours `running` pour CETTE prise. */
+export const sameClaim = (job: Pick<ClaimedJob, "id" | "claimId">) =>
+  and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.claimId, job.claimId));
 
 /**
  * Termine un job pris par ce worker. Renvoie false, sans rien modifier, si cette prise n'est plus
  * la bonne : le job n'est plus `running` (marqué interrompu entre-temps), ou il a été repris depuis
- * (`attempts` a changé, cas d'un futur retry). Un worker en retard n'écrase donc jamais un autre.
+ * (autre `claim_id` : nouvel essai, rejeu). Un worker en retard n'écrase donc jamais un autre.
  *
  * Un job qui échoue ferme aussi son run s'il est resté `running` (le moteur a levé une erreur
  * avant de le clore) : pas de run éternellement « en cours » dans l'historique.
  */
 export async function finishJob(
-  job: Pick<ClaimedJob, "id" | "attempts">,
+  job: Pick<ClaimedJob, "id" | "claimId">,
   outcome: JobOutcome,
   closeInTransaction?: (tx: Transaction) => Promise<void>,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    if (outcome.status === "retry") {
+      // Remis dans la file : le run reste `running`, la tentative suivante le reprend (src/engine/run.ts).
+      const retried = await tx.update(jobs)
+        .set({
+          status: "pending", lockedAt: null, claimId: null, error: outcome.error,
+          runAt: sql`now() + ${outcome.delayMs} * interval '1 millisecond'`,
+        })
+        .where(sameClaim(job))
+        .returning({ id: jobs.id });
+      return retried.length > 0;
+    }
     const updated = await tx
       .update(jobs)
-      .set({ status: outcome.status, lockedAt: null, error: outcome.status === "failed" ? outcome.error : null })
-      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.attempts, job.attempts)))
+      .set({ status: outcome.status, lockedAt: null, claimId: null, error: outcome.status === "failed" ? outcome.error : null })
+      .where(sameClaim(job))
       .returning({ id: jobs.id });
     if (updated.length === 0) return false;
 
@@ -96,19 +118,25 @@ export async function finishJob(
  * Le moteur l'appelle avant chaque nœud : un run long n'est jamais pris pour un worker mort, et un job déjà
  * marqué interrompu (ou repris par une autre tentative) s'arrête au lieu d'appeler d'autres services.
  */
-export async function extendLock(job: Pick<ClaimedJob, "id" | "attempts">): Promise<boolean> {
+export async function extendLock(job: Pick<ClaimedJob, "id" | "claimId">): Promise<boolean> {
   const renewed = await db.update(jobs)
     .set({ lockedAt: sql`now()` })
-    .where(and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.attempts, job.attempts)))
+    .where(sameClaim(job))
     .returning({ id: jobs.id });
   return renewed.length > 0;
 }
 
+/** Ce qui arrive à un job en échec : nouvel essai prévu, ou dead letter. Pour les logs du worker. */
+export type FailureReport = { jobId: string; attempts: number; error: string } & ({ next: "retry"; delayMs: number } | { next: "dead_letter" });
+
 /**
  * Prend un job, l'exécute et enregistre le résultat. Renvoie false si la file était vide.
  * Une erreur du job est enregistrée sur le job et ne remonte pas. Une erreur de la base remonte.
+ * Un échec passager est réessayé selon `retry` (par défaut, aucun nouvel essai). `report` est appelé une fois
+ * l'échec enregistré (pas si la prise était perdue entre-temps).
  */
-export async function processNextJob(handler: JobHandler): Promise<boolean> {
+export async function processNextJob(handler: JobHandler, retry: RetryPolicy = NO_RETRY,
+  report?: (failure: FailureReport) => void): Promise<boolean> {
   const job = await claimNextJob();
   if (!job) return false;
 
@@ -118,14 +146,26 @@ export async function processNextJob(handler: JobHandler): Promise<boolean> {
   } catch (error) {
     result = { outcome: { status: "failed", error: toStoredError(error) } };
   }
+  const { outcome } = result;
+  if (outcome.status === "failed" && shouldRetry(retry, outcome.error, job.attempts)) {
+    // Le run n'est pas clos : la tentative suivante le reprend.
+    result = { outcome: { status: "retry", error: outcome.error, delayMs: retryDelayMs(retry, job.attempts) } };
+  }
 
+  let recorded: boolean;
   try {
-    await finishJob(job, result.outcome, result.closeInTransaction);
+    recorded = await finishJob(job, result.outcome, result.closeInTransaction);
   } catch (error) {
     // La clôture du run a échoué : le job ne doit pas rester `running` pour autant.
     if (!result.closeInTransaction) throw error;
-    await finishJob(job, { status: "failed", error: toStoredError(error) });
+    result = { outcome: { status: "failed", error: toStoredError(error) } };
+    recorded = await finishJob(job, result.outcome);
   }
+  const final = result.outcome;
+  if (recorded && final.status === "retry") {
+    report?.({ jobId: job.id, attempts: job.attempts, error: final.error, next: "retry", delayMs: final.delayMs });
+  }
+  if (recorded && final.status === "failed") report?.({ jobId: job.id, attempts: job.attempts, error: final.error, next: "dead_letter" });
   return true;
 }
 
@@ -138,6 +178,10 @@ export type JobLanesOptions = {
   signal: AbortSignal;
   /** Erreur de la base (claim ou fin de job) : journalisée, la voie réessaie après une pause. */
   onError: (error: unknown) => void;
+  /** Politique de retry des jobs en échec passager (par défaut, aucun nouvel essai). */
+  retry?: RetryPolicy;
+  /** Chaque job en échec : nouvel essai prévu ou dead letter (journalisé par le worker). */
+  report?: (failure: FailureReport) => void;
 };
 
 /**
@@ -148,12 +192,12 @@ export type JobLanesOptions = {
  * se terminent normalement, et la voie réessaie après une pause.
  */
 export async function runJobLanes(handler: JobHandler, options: JobLanesOptions): Promise<void> {
-  const { concurrency, idleMs, signal, onError } = options;
+  const { concurrency, idleMs, signal, onError, retry = NO_RETRY, report } = options;
   const lane = async () => {
     while (!signal.aborted) {
       let processed = false;
       try {
-        processed = await processNextJob(handler);
+        processed = await processNextJob(handler, retry, report);
       } catch (error) {
         onError(error);
       }
@@ -164,27 +208,37 @@ export async function runJobLanes(handler: JobHandler, options: JobLanesOptions)
 }
 
 /**
- * Marque `failed` (`interrupted`) les jobs `running` depuis plus de `lockTimeoutMs`, et leur run avec eux.
- * Cas visé : le worker a été tué pendant le job. Le seuil doit dépasser la durée maximale d'un job,
- * pour ne jamais toucher au job d'un worker vivant. Renvoie le nombre de jobs marqués.
+ * Rattrape les jobs `running` depuis plus de `lockTimeoutMs` (`interrupted`). Cas visé : le worker a été tué
+ * pendant le job. Le seuil doit dépasser la durée maximale d'un job, pour ne jamais toucher au job d'un worker vivant.
+ * Selon `retry` : remis dans la file avec un délai (son run reste ouvert et sera repris), ou, tentatives épuisées,
+ * marqué `failed` avec son run (dead letter). Renvoie le nombre de jobs rattrapés.
  */
-export async function failInterruptedJobs(lockTimeoutMs: number): Promise<number> {
+export async function failInterruptedJobs(lockTimeoutMs: number, retry: RetryPolicy = NO_RETRY): Promise<number> {
   return db.transaction(async (tx) => {
+    const stale = and(
+      eq(jobs.status, "running"),
+      lt(jobs.lockedAt, sql`now() - ${lockTimeoutMs} * interval '1 millisecond'`),
+    );
+    // Même calcul que retryDelayMs, fait par la base pour chaque job selon son nombre de tentatives.
+    const delayMs = sql`least(${retry.baseDelayMs} * power(${retry.multiplier}, ${jobs.attempts} - 1), ${retry.maxDelayMs})`;
+    const requeued = shouldRetry(retry, "interrupted", 1)
+      ? await tx.update(jobs)
+        .set({ status: "pending", lockedAt: null, claimId: null, error: "interrupted", runAt: sql`now() + ${delayMs} * interval '1 millisecond'` })
+        .where(and(stale, lt(jobs.attempts, retry.maxAttempts)))
+        .returning({ id: jobs.id })
+      : [];
     const interrupted = await tx
       .update(jobs)
-      .set({ status: "failed", lockedAt: null, error: "interrupted" })
-      .where(and(
-        eq(jobs.status, "running"),
-        lt(jobs.lockedAt, sql`now() - ${lockTimeoutMs} * interval '1 millisecond'`),
-      ))
+      .set({ status: "failed", lockedAt: null, claimId: null, error: "interrupted" })
+      .where(stale)
       .returning({ id: jobs.id });
-    if (interrupted.length === 0) return 0;
+    if (interrupted.length === 0) return requeued.length;
 
     await tx
       .update(runs)
       .set({ status: "failed", finishedAt: sql`now()` })
       .where(and(eq(runs.status, "running"), inArray(runs.jobId, interrupted.map((job) => job.id))));
-    return interrupted.length;
+    return requeued.length + interrupted.length;
   });
 }
 
