@@ -128,6 +128,10 @@
     "title": "Mes AREA",
     "summary": "{{total}} workflows · {{active}} actifs",
     "newWorkflow": "Nouvelle AREA",
+    "importWorkflow": "Importer une AREA",
+    "export": "Exporter",
+    "exportNamed": "Exporter « {{name}} »",
+    "exportError": "L'export n'a pas abouti : {{message}}",
     "runs7Days": "Exécutions (7 j)",
     "successRate": "Taux de réussite",
     "connectedServices": "Services connectés",
@@ -175,6 +179,40 @@
     "input": "Valeurs envoyées",
     "output": "Résultat",
     "error": "Erreur : {{error}}"
+  },
+  "templates": {
+    "import": {
+      "pageTitle": "Importer une AREA - AREA",
+      "title": "Importer une AREA",
+      "subtitle": "Choisis un fichier exporté depuis AREA. Il ne contient aucun identifiant : l'AREA utilisera tes propres services connectés.",
+      "choose": "Choisir un fichier",
+      "submit": "Importer"
+    },
+    "preview": {
+      "trigger": "Déclencheur",
+      "reactions": "Réactions",
+      "condition": "Condition",
+      "yes": "Oui",
+      "no": "Non",
+      "services": "Services utilisés",
+      "note": "Les paramètres (ville, salon Discord, dépôt GitHub…) sont repris tels quels : vérifie-les dans le builder après l'import."
+    },
+    "state": {
+      "connected": "Connecté",
+      "builtIn": "Aucune connexion nécessaire",
+      "missing": "À connecter",
+      "unknown": "Inconnu sur ce serveur"
+    },
+    "missing": "Rien n'a été créé. Services à connecter ou inconnus : {{services}}.",
+    "goToServices": "Connecter mes services",
+    "errors": {
+      "tooLarge": "Ce fichier est trop gros pour être un modèle d'AREA (1 Mo maximum).",
+      "notJson": "Ce fichier n'est pas un JSON lisible.",
+      "notTemplate": "Ce fichier n'est pas un modèle d'AREA.",
+      "newerVersion": "Ce modèle vient d'une version plus récente d'AREA : mets AREA à jour pour l'importer.",
+      "invalid": "Ce modèle est incomplet ou mal formé. Rien n'a été créé.",
+      "modified": "Ce modèle a été modifié après son export. Rien n'a été créé."
+    }
   },
   "services": {
     "pageTitle": "Services - AREA",
