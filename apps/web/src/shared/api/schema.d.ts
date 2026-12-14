@@ -81,6 +81,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renvoyer le mail de confirmation
+         * @description Envoie un nouveau lien de confirmation (valable 24 h) si un compte non confirmé existe pour cet email ;
+         *     les liens envoyés avant ne marchent plus. Répond toujours 204, que le compte existe ou non, pour ne
+         *     pas révéler quels emails ont un compte. Rien n'est envoyé pour un compte déjà confirmé, ni si un lien
+         *     a été envoyé à ce compte il y a moins de 2 minutes.
+         *
+         *     **Limite** : 5 requêtes par 15 minutes et par adresse IP, puis 429 avec `Retry-After`.
+         */
+        post: operations["resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -486,8 +511,8 @@ export interface paths {
         /**
          * Événement envoyé par GitHub
          * @description Appelé par GitHub, pas par les clients. La signature (HMAC-SHA256 du corps brut) est vérifiée avec le
-         *     secret propre à ce nœud, avant toute écriture : 401 `invalid_signature` sinon (400 si l'en-tête manque).
-         *     404 si le nœud n'a pas
+         *     secret propre à ce nœud, avant toute écriture : 401 `invalid_signature` sinon (400 si l'en-tête manque,
+         *     ou si le corps signé n'est pas un objet JSON). 404 si le secret ne se déchiffre plus, ou si le nœud n'a pas
          *     de webhook ou si son workflow est désactivé. Un événement déjà reçu (dédup), le ping de création ou
          *     un événement qui ne concerne pas le déclencheur répondent quand même 204. Corps limité à 5 Mo.
          */
@@ -539,6 +564,10 @@ export interface components {
             code: string;
             /** @description Secret PKCE gardé par l'application (RFC 7636). */
             code_verifier: string;
+        };
+        ResendVerification: {
+            /** Format: email */
+            email: string;
         };
         VerifyEmail: {
             token: string;
@@ -930,6 +959,32 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendVerification"];
+            };
+        };
+        responses: {
+            /** @description Demande prise en compte (un mail part seulement si un compte non confirmé existe). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     login: {
