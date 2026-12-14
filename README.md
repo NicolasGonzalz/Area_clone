@@ -164,6 +164,7 @@ Contrôles lancés par la CI à chaque push et pull request (`.github/workflows/
 
 | Sujet | Document |
 |---|---|
+| **Architecture : schéma, rôle de chaque partie** | [doc/architecture.md](doc/architecture.md) |
 | Contrat de l'API (source de vérité) | [apps/server/openapi.yaml](apps/server/openapi.yaml), servi sur `/docs` |
 | Base de données, file de jobs, polling, exécutions | [doc/schema-db.md](doc/schema-db.md) |
 | Décisions d'architecture (ADR) | [doc/adr/](doc/adr/README.md) |
