@@ -135,8 +135,13 @@ export const triggerStates = pgTable("trigger_states", {
   cursor: jsonb(),
   nextPollAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  // Dernier échec du poll (code stable, ex. `weather_not_configured`), effacé au poll réussi suivant.
+  // Exposé aux clients (WorkflowSummary.trigger_error) : une AREA activée qui ne fait rien dit pourquoi.
+  lastError: text(),
+  lastErrorAt: timestamp({ withTimezone: true }),
 }, (t) => [
   index("trigger_states_due").on(t.nextPollAt),
+  check("trigger_states_error_at", sql`(${t.lastError} IS NULL) = (${t.lastErrorAt} IS NULL)`),
 ]);
 
 export const webhookSubscriptions = pgTable("webhook_subscriptions", {
