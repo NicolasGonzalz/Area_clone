@@ -10,6 +10,7 @@ import { useToggleWorkflow } from '../api/useToggleWorkflow'
 import type { RecentRuns } from '../api/useRuns'
 import type { WorkflowSummary } from '../api/useWorkflows'
 import { formatDate } from '../lib/format'
+import { triggerErrorReason } from '../lib/triggerError'
 import RunStatus from './RunStatus'
 import styles from './WorkflowTable.module.css'
 
@@ -76,7 +77,17 @@ export default function WorkflowTable({ workflows, recentRuns }: Props) {
             {workflows.map((workflow) => (
               <tr key={workflow.id}>
                 <th scope="row" className={styles.name}>{workflow.name}</th>
-                <td data-label={t('dashboard.columns.trigger')}>{triggerLabel(workflow)}</td>
+                <td data-label={t('dashboard.columns.trigger')}>
+                  {triggerLabel(workflow)}
+                  {workflow.trigger_error && (
+                    <span className={styles.triggerError}>
+                      {t('dashboard.triggerError', {
+                        reason: triggerErrorReason(workflow.trigger_error.code, t),
+                        date: formatDate(workflow.trigger_error.at, i18n.language),
+                      })}
+                    </span>
+                  )}
+                </td>
                 <td data-label={t('dashboard.columns.lastRun')}>{lastRun(workflow)}</td>
                 <td data-label={t('dashboard.columns.active')}>
                   <Switch
