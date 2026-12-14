@@ -1,0 +1,43 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.back {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.title {
+  margin-top: var(--space-2);
+  font-family: var(--font-title);
+  font-size: clamp(2rem, 1.4rem + 2.5vw, 3rem);
+  line-height: 1.1;
+}
+
+.subtitle {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fileName {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-weight: 500;
+}

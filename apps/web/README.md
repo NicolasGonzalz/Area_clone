@@ -53,6 +53,8 @@ src/
     builder/      éditeur de workflows (model/ testé sans interface, components/, api/)
     legal/        mentions légales, confidentialité, conditions d'utilisation
     services/     connexion et déconnexion des services
+    workflows/    liste « Mes AREA », activation, statistiques, historique, export et import (modèles)
+  mocks/          fausse API de développement (MSW), à supprimer quand le back est prêt
     workflows/    liste « Mes AREA », activation, statistiques, historique des exécutions
   shared/
     api/          client HTTP (URL de base, délai max, erreurs), types générés et messages d'erreur traduits
@@ -107,6 +109,7 @@ http://localhost:8080.
   dans [scripts/a11y/results/](scripts/a11y/results/).
 - [doc/selection-front-end.md](../../doc/selection-front-end.md) : choix de la stack.
 - [doc/rgpd-front.md](../../doc/rgpd-front.md) : RGPD côté front.
+- [doc/templates.md](../../doc/templates.md) : format des modèles d'AREA, vérifications à l'import, versions.
 
 ## Conventions
 
@@ -146,4 +149,7 @@ plus de fausse API : MSW ne sert qu'au faux serveur des tests.
   clavier : boutons pour déplacer ou supprimer une étape, annonces pour les lecteurs d'écran. L'AREA peut être
   supprimée depuis l'en-tête du builder. Le modèle est dans
   `src/features/builder/model/`, testé sans interface.
-- À venir : export et import (ENG-TEMPLATES).
+- Modèles (ENG-TEMPLATES) : « Exporter » sur chaque AREA télécharge un fichier versionné sans identifiant ;
+  « Importer une AREA » (`/workflows/import`) vérifie le fichier (format, version, structure, empreinte),
+  nomme les services à connecter et ne crée rien tant qu'il en manque. Format et règles dans
+  [doc/templates.md](../../doc/templates.md).

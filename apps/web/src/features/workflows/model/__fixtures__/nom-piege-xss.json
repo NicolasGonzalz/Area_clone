@@ -1,0 +1,27 @@
+{
+  "format": "area-template",
+  "version": 1,
+  "exported_at": "2026-12-14T10:00:00.000Z",
+  "workflow": {
+    "name": "<img src=x onerror=alert(1)>",
+    "trigger": {
+      "service": "weather",
+      "type": "temp_above",
+      "config": {
+        "city": "Paris",
+        "threshold": 30
+      }
+    },
+    "steps": [
+      {
+        "key": "node_1",
+        "service": "weather",
+        "type": "get_weather",
+        "config": {
+          "city": "{{ trigger.city }}"
+        }
+      }
+    ]
+  },
+  "sha256": "cc10503bfc608334fd3c2f505b475df5394abac2d0d3860b2f15ee2b0ad720bf"
+}

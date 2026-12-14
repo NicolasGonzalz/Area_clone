@@ -1,9 +1,11 @@
 import { Link } from 'react-aria-components'
 import { useTranslation } from 'react-i18next'
+import Button from '../../../shared/ui/Button'
 import Switch from '../../../shared/ui/Switch'
 import { findNode, findService, localized, useCatalog } from '../../../shared/catalog/useCatalog'
 import { apiErrorMessage } from '../../../shared/api/errorMessage'
 import { paths } from '../../../app/paths'
+import { useExportWorkflow } from '../api/useTemplates'
 import { useToggleWorkflow } from '../api/useToggleWorkflow'
 import type { RecentRuns } from '../api/useRuns'
 import type { WorkflowSummary } from '../api/useWorkflows'
@@ -20,6 +22,7 @@ export default function WorkflowTable({ workflows, recentRuns }: Props) {
   const { t, i18n } = useTranslation()
   const catalogQuery = useCatalog()
   const toggleMutation = useToggleWorkflow()
+  const exportMutation = useExportWorkflow()
 
   const triggerLabel = (workflow: WorkflowSummary) => {
     const service = findService(catalogQuery.data, workflow.trigger.service)
@@ -47,6 +50,11 @@ export default function WorkflowTable({ workflows, recentRuns }: Props) {
 
   return (
     <>
+      {exportMutation.error && (
+        <p role="alert" className={styles.error}>
+          {t('dashboard.exportError', { message: apiErrorMessage(exportMutation.error, t) })}
+        </p>
+      )}
       {toggleMutation.error && failedWorkflow && (
         <p role="alert" className={styles.error}>
           {t('dashboard.toggleError', { name: failedWorkflow.name, message: apiErrorMessage(toggleMutation.error, t) })}
@@ -86,6 +94,15 @@ export default function WorkflowTable({ workflows, recentRuns }: Props) {
                     <Link href={paths.workflowRuns(workflow.id)} className={styles.link} aria-label={t('dashboard.historyNamed', { name: workflow.name })}>
                       {t('dashboard.history')}
                     </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t('dashboard.exportNamed', { name: workflow.name })}
+                      isPending={exportMutation.isPending && exportMutation.variables === workflow.id}
+                      onPress={() => exportMutation.mutate(workflow.id)}
+                    >
+                      {t('dashboard.export')}
+                    </Button>
                   </div>
                 </td>
               </tr>
