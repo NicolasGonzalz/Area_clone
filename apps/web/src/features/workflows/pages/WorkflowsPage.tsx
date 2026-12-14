@@ -40,7 +40,7 @@ export default function WorkflowsPage() {
         </div>
       </header>
 
-      <StatCards lastWeekRuns={workflowsQuery.data && recentRuns.isReady ? recentRuns.lastWeek : null} />
+      <StatCards lastWeekRuns={workflowsQuery.data && recentRuns.isReady ? recentRuns.lastWeek : null} workflows={workflows} />
 
       {workflowsQuery.isPending && <p role="status">{t('common.loading')}</p>}
 

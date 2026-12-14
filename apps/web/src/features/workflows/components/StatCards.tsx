@@ -2,13 +2,15 @@ import { useTranslation } from 'react-i18next'
 import { findService, localized, useCatalog } from '../../../shared/catalog/useCatalog'
 import { useConnections } from '../../../shared/catalog/useConnections'
 import type { Run } from '../api/useRuns'
+import type { WorkflowSummary } from '../api/useWorkflows'
 import styles from './StatCards.module.css'
 
 type Props = {
   lastWeekRuns: Run[] | null
+  workflows: WorkflowSummary[]
 }
 
-export default function StatCards({ lastWeekRuns }: Props) {
+export default function StatCards({ lastWeekRuns, workflows }: Props) {
   const { t, i18n } = useTranslation()
   const catalogQuery = useCatalog()
   const connectionsQuery = useConnections()
@@ -16,6 +18,7 @@ export default function StatCards({ lastWeekRuns }: Props) {
   const oauthServices = catalogQuery.data?.services.filter((service) => service.auth === 'oauth2') ?? []
   const active = connectionsQuery.data?.filter((connection) => connection.status === 'active') ?? []
   const revoked = connectionsQuery.data?.filter((connection) => connection.status === 'revoked') ?? []
+  const failing = workflows.filter((workflow) => workflow.trigger_error)
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' })
   const empty = '-'
   const finished = lastWeekRuns?.filter((run) => run.status !== 'running') ?? []
@@ -39,7 +42,7 @@ export default function StatCards({ lastWeekRuns }: Props) {
           {connectionsQuery.data && catalogQuery.data ? `${active.length} / ${oauthServices.length}` : empty}
         </span>
       </li>
-      {revoked.length > 0 && (
+      {(revoked.length > 0 || failing.length > 0) && (
         <li className={`${styles.card} ${styles.alert}`}>
           <span className={styles.label}>{t('dashboard.toFix')}</span>
           {revoked.map((connection) => (
@@ -47,6 +50,11 @@ export default function StatCards({ lastWeekRuns }: Props) {
               {t('dashboard.connectionRevoked', {
                 service: localized(findService(catalogQuery.data, connection.service)?.name ?? { fr: connection.service, en: connection.service }, i18n.language),
               })}
+            </span>
+          ))}
+          {failing.map((workflow) => (
+            <span key={workflow.id} className={styles.alertText}>
+              {t('dashboard.triggerFailing', { name: workflow.name })}
             </span>
           ))}
         </li>

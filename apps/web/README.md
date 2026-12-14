@@ -125,10 +125,11 @@ http://localhost:8080.
 
 ## État actuel
 
-Le front suit le contrat `apps/server/openapi.yaml` (version 0.8.0) et utilise directement toutes les routes
+Le front suit le contrat `apps/server/openapi.yaml` (version 0.10.0) et utilise directement toutes les routes
 destinées au web : authentification (locale et Google, avec la limite d'essais), `/me` et la suppression du compte,
 catalogue, connexion des services, workflows (dont activer et désactiver) et historique des exécutions. Il n'y a
-plus de fausse API : MSW ne sert qu'au faux serveur des tests.
+plus de fausse API : MSW ne sert qu'au faux serveur des tests. Seul le renvoi du mail de confirmation
+(`POST /auth/resend-verification`, #126) n'est pas encore relié.
 
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
@@ -136,7 +137,8 @@ plus de fausse API : MSW ne sert qu'au faux serveur des tests.
 - Connexion Google : `/auth/oidc/google/authorize?client=web`, puis retour sur `/auth/callback`, qui explique
   chaque erreur du serveur (`access_denied`, `email_taken`, `provider_unreachable`…).
 - Mes AREA (`/workflows`) : liste, activation (un refus du serveur, comme un service à connecter, est affiché
-  au-dessus de la liste), dernière exécution, statistiques sur 7 jours, services révoqués. Historique
+  au-dessus de la liste), dernière exécution, statistiques sur 7 jours, services révoqués, déclencheur en échec (`trigger_error`, traduit
+  avec sa raison et la date du dernier essai). Historique
   (`/workflows/:id/runs`) : exécutions de la plus récente à la plus ancienne, par pages de 20, avec le détail
   de chaque étape (valeurs envoyées, résultat, erreur). Services (`/services`) : connexion par OAuth2 et
   déconnexion ; au retour du service, la page confirme la connexion ou explique l'échec. Paramètres (`/settings`) en trois onglets : compte, apparence (langue, thème clair / sombre),
