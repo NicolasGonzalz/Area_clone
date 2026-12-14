@@ -31,6 +31,9 @@ export default function WorkflowsPage() {
           )}
         </div>
         <div className={styles.actions}>
+          <Link href={paths.workflowImport} className={styles.secondaryLink}>
+            {t('dashboard.importWorkflow')}
+          </Link>
           <Link href={paths.workflowNew} className={styles.primaryLink}>
             {t('dashboard.newWorkflow')}
           </Link>
