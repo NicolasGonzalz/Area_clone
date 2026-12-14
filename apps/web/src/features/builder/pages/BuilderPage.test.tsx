@@ -96,9 +96,11 @@ describe('BuilderPage', () => {
     const user = userEvent.setup()
     renderRoute(`/workflows/${existing.id}/edit`)
 
-    await user.click(await screen.findByRole('button', { name: 'Déplacer node_2 après' }))
+    await user.click(await screen.findByRole('button', { name: /Réaction · node_2(?!\d)/ }))
+    await user.click(within(screen.getByRole('group', { name: "Actions sur l'étape" })).getByRole('button', { name: 'Déplacer après' }))
     expect(screen.getByText('node_2 déplacé après.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Supprimer node_5' }))
+    await user.click(screen.getByRole('button', { name: /Réaction · node_5(?!\d)/ }))
+    await user.click(within(screen.getByRole('group', { name: "Actions sur l'étape" })).getByRole('button', { name: "Supprimer l'étape" }))
     expect(screen.queryByRole('button', { name: /Réaction · node_5(?!\d)/ })).not.toBeInTheDocument()
   })
 

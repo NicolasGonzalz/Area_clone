@@ -117,9 +117,11 @@ de gabarits. Le remplacement par les vraies valeurs se fait côté serveur, au m
   son formulaire s'ouvre. Après la première sauvegarde, le focus revient sur « Enregistrer ».
 - **Annonces.** Chaque action est annoncée dans une zone `role="status"` : « Envoyer un message ajouté dans OUI »,
   « node_2 déplacé après », « node_5 supprimé », « 2 points à corriger », « AREA enregistrée ».
-- **Déplacer et supprimer.** Les petits boutons ◀ ▶ ✕ sur chaque étape existent aussi en taille normale dans le
-  panneau (« Déplacer avant », « Déplacer après », « Supprimer l'étape ») : quand le canvas dézoome pour tout
-  afficher, ceux du canvas deviennent trop petits pour un doigt ou une souris peu précise.
+- **Déplacer et supprimer.** Se fait dans le panneau de l'étape sélectionnée (« Déplacer avant », « Déplacer
+  après », « Supprimer l'étape »), avec des boutons en taille normale. Les petits boutons ◀ ▶ ✕ qui étaient sur les
+  étapes du canvas ont été retirés : quand le canvas dézoome, ils devenaient trop petits (critère WCAG 2.5.8).
+- **Zoom et focus.** Le canvas ne dézoome pas sous 55 %, pour que chaque bouton fasse au moins 24 px. Une AREA
+  longue peut donc dépasser du canvas : quand une étape reçoit le focus clavier, le canvas se recentre sur elle.
 
 Vérifié par un script qui crée une AREA complète **au clavier seul** (déclencheur, condition, réaction OUI,
 réaction NON, valeur `{{ trigger.probability }}`, enregistrement), en français puis en anglais :
@@ -148,8 +150,8 @@ construit. Quitter la page avec des modifications non enregistrées demande une 
   devenus invalides apparaissent comme points à corriger. Un avertissement avant suppression reste à faire.
 - **Libellés des paramètres.** Les champs s'appellent comme la clé technique (`city`, `channel_id`) : le contrat
   ne donne pas encore de libellé traduit pour chaque paramètre. À ajouter côté serveur.
-- **AREA longues.** Le canvas dézoome pour tout afficher, et le texte des étapes devient petit. Le panneau affiche
-  l'étape sélectionnée en taille normale, et les boutons de zoom du canvas sont utilisables au clavier.
+- **AREA longues.** Avec le zoom minimal de 55 %, une AREA longue ne tient pas en entier dans le canvas : on la
+  parcourt en faisant glisser le canvas, ou au clavier (le canvas suit le focus).
 - **Valeur absente à l'exécution.** Ce qui se passe quand une valeur manque au moment de l'exécution est décidé
   par le serveur et doit être documenté avec la sémantique d'échec (issue #69). Le builder n'affiche pas encore
   d'aide à ce sujet.

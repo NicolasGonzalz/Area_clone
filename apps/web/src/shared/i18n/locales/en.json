@@ -315,10 +315,7 @@
       "trigger": "Trigger",
       "reaction": "Reaction",
       "condition": "Condition",
-      "hasIssue": "To fix",
-      "moveUp": "Move {{key}} earlier",
-      "moveDown": "Move {{key}} later",
-      "remove": "Remove {{key}}"
+      "hasIssue": "To fix"
     },
     "panel": {
       "selected": "Selected step · {{key}}",

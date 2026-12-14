@@ -1,6 +1,6 @@
 # Parcours clavier du client web
 
-Résultat du 13/12/2026, généré par `npm run a11y:keyboard`. Ne pas modifier à la main.
+Résultat du 14/12/2026, généré par `npm run a11y:keyboard`. Ne pas modifier à la main.
 
 16 / 16 étapes réussies.
 
