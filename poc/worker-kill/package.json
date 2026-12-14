@@ -1,0 +1,6 @@
+{
+  "name": "poc-worker-kill",
+  "private": true,
+  "type": "module",
+  "description": "PoC #108 : worker tué en plein run. Lancer ./run.sh (seul Docker est nécessaire)."
+}
