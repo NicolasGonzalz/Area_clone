@@ -57,10 +57,20 @@ Faites côté web, en français et en anglais, liées depuis le pied de page de 
   confidentialité. Sans elle, le formulaire refuse l'envoi. Le choix est envoyé au serveur (`accepted_terms`)
   pour qu'il garde une trace du consentement.
 
+## Suppression du compte
+
+Paramètres, onglet Confidentialité, « Supprimer mon compte », puis confirmation dans une boîte de dialogue. Le
+front appelle `DELETE /me` et revient à la page de connexion. Le serveur efface tout : workflows, historique,
+connexions aux services avec leurs jetons, et sessions sur tous les appareils ; il retire aussi les webhooks
+créés chez GitHub. Les autorisations données chez les services eux-mêmes (bot Discord sur un serveur,
+application autorisée sur GitHub) restent visibles dans leurs réglages, mais AREA ne garde plus aucun jeton pour
+s'en servir.
+
 ## À faire avant une mise en ligne publique
 
 - Compléter l'hébergeur et un vrai moyen de contact dans les mentions légales.
 - Vérifier avec le back que la politique de confidentialité dit vrai : mot de passe jamais stocké en clair,
-  tokens chiffrés (SEC-CRYPTO), effacement des données et révocation des accès à la suppression du compte.
-  Les droits annoncés (accès, suppression, copie des données) doivent pouvoir être exercés.
+  tokens chiffrés (SEC-CRYPTO), effacement des données à la suppression du compte, et préciser que les
+  autorisations données chez les services sont à retirer dans leurs propres réglages. Les droits annoncés
+  (accès, copie des données) doivent pouvoir être exercés.
 - Avant de connecter un service, afficher ce qu'AREA pourra faire avec cet accès.

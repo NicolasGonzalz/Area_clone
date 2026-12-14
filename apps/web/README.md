@@ -18,8 +18,7 @@ Le choix de la stack est justifié dans [doc/selection-front-end.md](../../doc/s
 | Éditeur visuel du builder | React Flow (`@xyflow/react`) |
 | Styles | CSS Modules et tokens CSS (thème clair et sombre) |
 | Types de l'API | openapi-typescript, depuis `openapi.yaml` |
-| Tests | Vitest, Testing Library, MSW, axe-core |
-| Fausse API en développement | MSW |
+| Tests | Vitest, Testing Library, MSW (faux serveur des tests), axe-core, Playwright |
 
 ## Lancer le projet
 
@@ -55,7 +54,6 @@ src/
     legal/        mentions légales, confidentialité, conditions d'utilisation
     services/     connexion et déconnexion des services
     workflows/    liste « Mes AREA », activation, statistiques, historique des exécutions
-  mocks/          fausse API de développement (MSW), à supprimer quand le back est prêt
   shared/
     api/          client HTTP (URL de base, délai max, erreurs), types générés et messages d'erreur traduits
     catalog/      catalogue des services (/about.json), connexions, logos
@@ -79,10 +77,12 @@ les écrire à la main, relancer `npm run gen:api` quand `openapi.yaml` change (
 
 ### Lancer le back pour le développement
 
-Tous les écrans passent par le vrai serveur, sauf la suppression du compte. Depuis la racine du dépôt :
+Tous les écrans passent par le vrai serveur. Une seule fois, créer la clé qui chiffre les jetons des services
+(le serveur refuse de démarrer sans elle), puis lancer le serveur, depuis la racine du dépôt :
 
 ```bash
-WEB_URL=http://localhost:5173 docker compose up --build postgres migrate mailpit api
+echo "TOKEN_ENCRYPTION_KEY=k1:$(openssl rand -base64 32)" >> apps/server/.env
+WEB_URL=http://localhost:5173 docker compose up --build postgres migrate mailpit api worker
 ```
 
 `WEB_URL` indique au serveur l'adresse du front : c'est la seule origine acceptée avec le cookie de session,
@@ -91,19 +91,6 @@ http://localhost:8025.
 
 La connexion Google et la connexion des services ont besoin de leurs identifiants OAuth dans `apps/server/.env`
 (voir `.env.example` à la racine). Sans eux, le serveur répond 404 et le front l'explique.
-
-### Fausse API pour les routes pas encore codées
-
-La seule route que le serveur n'a pas encore, la suppression du compte (`DELETE /me`), peut être simulée avec
-MSW en créant `apps/web/.env.development.local` (ignoré par git) :
-
-```
-VITE_MOCK_API=true
-```
-
-puis en relançant `npm run dev`. La fausse API ne répond qu'à cette route, et ferme la vraie session ; tout le
-reste part vers le vrai serveur. Retirer le handler de `src/mocks/handlers.ts` dès que la route existe côté back. Ce mode n'existe qu'avec `npm run dev` : `src/mocks/`
-et le service worker sont absents du build de production.
 
 Les statistiques sur 7 jours et la dernière exécution de chaque AREA sont calculées par le front à partir de
 l'historique (`GET /workflows/{id}/runs`) : le contrat n'a pas de route de statistiques.
@@ -134,10 +121,10 @@ http://localhost:8080.
 
 ## État actuel
 
-Le front suit le contrat `apps/server/openapi.yaml` (version 0.7.0) et utilise directement toutes ses routes :
-authentification (locale et Google), `/me`, catalogue, connexion des services, workflows (dont activer et
-désactiver) et historique des exécutions. Seule la suppression du compte passe par la fausse API, la route
-n'existant pas encore.
+Le front suit le contrat `apps/server/openapi.yaml` (version 0.8.0) et utilise directement toutes les routes
+destinées au web : authentification (locale et Google, avec la limite d'essais), `/me` et la suppression du compte,
+catalogue, connexion des services, workflows (dont activer et désactiver) et historique des exécutions. Il n'y a
+plus de fausse API : MSW ne sert qu'au faux serveur des tests.
 
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
