@@ -6,6 +6,7 @@ export const paths = {
   authCallback: '/auth/callback',
   workflows: '/workflows',
   workflowNew: '/workflows/new',
+  workflowImport: '/workflows/import',
   workflowEdit: (id: string) => `/workflows/${id}/edit`,
   workflowRuns: (id: string) => `/workflows/${id}/runs`,
   services: '/services',
