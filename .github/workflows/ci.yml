@@ -1,5 +1,8 @@
 name: CI
 
+# Machine qui lance les jobs : les serveurs de GitHub par défaut. Variable de dépôt CI_RUNNER=self-hosted pour
+# utiliser un runner installé sur un poste de l'équipe (minutes GitHub épuisées) ; la supprimer pour revenir.
+
 on:
   push:
     branches: ["**"]
@@ -8,7 +11,7 @@ on:
 jobs:
   checks:
     name: Lint, tests, build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Placeholder
@@ -17,7 +20,7 @@ jobs:
     name: Mirror to Epitech repository
     needs: [checks, server, web, mobile]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +32,7 @@ jobs:
 
   server:
     name: Server (lint, typecheck, tests, build)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: apps/server
@@ -41,8 +44,9 @@ jobs:
           POSTGRES_USER: area
           POSTGRES_PASSWORD: area
           POSTGRES_DB: area
+        # Port de l'hôte choisi par Docker : un runner self-hosted peut déjà avoir un Postgres sur 5432.
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U area -d area"
           --health-interval 2s
@@ -55,17 +59,20 @@ jobs:
           cache: npm
           cache-dependency-path: apps/server/package-lock.json
       - run: npm ci
-      - run: cp .env.example .env
+      - name: .env de test, avec le port du Postgres de la CI
+        run: |
+          cp .env.example .env
+          sed -i 's/localhost:5432/localhost:${{ job.services.postgres.ports['5432'] }}/' .env
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - name: Build de l'image Docker
-        run: docker build -t area-server .
+        run: docker build -t area-server:ci .   # tag à part : n'écrase pas l'image de docker compose sur un runner local
 
   web:
     name: Web (lint, typecheck, tests, build)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: apps/web
@@ -90,7 +97,7 @@ jobs:
 
   mobile:
     name: Mobile (format, analyze, tests, build)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: apps/mobile
