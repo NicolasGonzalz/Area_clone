@@ -209,6 +209,23 @@ describe("réception POST /webhooks/github/{nodeId}", () => {
     expect(await jobsOf(id)).toEqual([]);
   });
 
+  it("un corps signé qui n'est pas un objet JSON (tableau, texte, nombre) est refusé (400), sans job", async () => {
+    const { id, nodeId } = await createAndEnable(await signedInUser());
+    for (const raw of ["[]", '"texte"', "42", "null"]) {
+      expect((await deliver(nodeId, raw, { secret: hooks[0]!.secret })).statusCode, raw).toBe(400);
+    }
+    expect(await jobsOf(id)).toEqual([]);
+  });
+
+  it("un secret qui ne se déchiffre plus (clé retirée) donne 404, pas une erreur interne", async () => {
+    const { id, nodeId } = await createAndEnable(await signedInUser());
+    const otherKey = createTokenCipher({ id: "test", key: randomBytes(32) }); // même id, autre clé : illisible
+    await db.update(webhookSubscriptions).set({ secret: otherKey.encrypt(hooks[0]!.secret) }).where(eq(webhookSubscriptions.nodeId, nodeId));
+    const response = await deliver(nodeId, issueEvent(9010, ["bug"]), { secret: hooks[0]!.secret });
+    expect(response.statusCode).toBe(404);
+    expect(await jobsOf(id)).toEqual([]);
+  });
+
   it("nœud inconnu ou workflow désactivé : 404 ; corps qui n'est pas du JSON : 415 ; JSON invalide bien signé : 400", async () => {
     const user = await signedInUser();
     const { id, nodeId } = await createAndEnable(user);
