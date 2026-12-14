@@ -276,10 +276,7 @@
       "trigger": "Déclencheur",
       "reaction": "Réaction",
       "condition": "Condition",
-      "hasIssue": "À corriger",
-      "moveUp": "Déplacer {{key}} avant",
-      "moveDown": "Déplacer {{key}} après",
-      "remove": "Supprimer {{key}}"
+      "hasIssue": "À corriger"
     },
     "panel": {
       "selected": "Étape sélectionnée · {{key}}",
