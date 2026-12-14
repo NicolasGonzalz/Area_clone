@@ -26,7 +26,7 @@ const noDiscordCheckExpected: AppConfig["discordChannel"] = async () => {
 // Par défaut, pas de limite de débit en pratique : un fichier de tests se connecte bien plus de 10 fois par minute.
 // test/rate-limits.test.ts vérifie les vraies limites (AUTH_RATE_LIMITS).
 const unlimited = { max: 1_000_000, timeWindow: 60_000 };
-const noRateLimits: AuthRateLimits = { login: unlimited, token: unlimited, register: unlimited };
+const noRateLimits: AuthRateLimits = { login: unlimited, token: unlimited, register: unlimited, resend: unlimited };
 
 /**
  * Par défaut : aucun mail attendu, le vrai registre des services, aucun fournisseur OAuth2 ni login Google, une clé

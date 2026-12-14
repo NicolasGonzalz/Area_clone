@@ -70,20 +70,44 @@ function toWorkflow(workflow: WorkflowRow, nodes: NodeRow[]) {
 
 export type Workflow = ReturnType<typeof toWorkflow>;
 
+/**
+ * Dernier échec du déclencheur (poll en erreur), ou null : `WorkflowSummary.trigger_error` du contrat. L'état n'existe
+ * que pour un workflow activé en polling ; il est supprimé à la désactivation, l'erreur avec lui.
+ */
+export type TriggerError = { code: string; at: string } | null;
+
+const toTriggerError = (code: string | null, at: Date | null): TriggerError =>
+  code === null || at === null ? null : { code, at: at.toISOString() };
+
 export async function listWorkflows(executor: Executor, userId: string) {
   const rows = await executor
-    .select({ workflow: workflows, service: workflowNodes.service, type: workflowNodes.type })
+    .select({
+      workflow: workflows, service: workflowNodes.service, type: workflowNodes.type,
+      lastError: triggerStates.lastError, lastErrorAt: triggerStates.lastErrorAt,
+    })
     .from(workflows)
     .innerJoin(workflowNodes, and(eq(workflowNodes.workflowId, workflows.id), eq(workflowNodes.kind, "trigger")))
+    .leftJoin(triggerStates, eq(triggerStates.nodeId, workflowNodes.id))
     .where(eq(workflows.userId, userId))
     .orderBy(desc(workflows.createdAt));
-  return rows.map(({ workflow, service, type }) => ({
+  return rows.map(({ workflow, service, type, lastError, lastErrorAt }) => ({
     id: workflow.id,
     name: workflow.name,
     enabled: workflow.enabled,
     created_at: workflow.createdAt.toISOString(),
     trigger: { service: service!, type: type! },
+    trigger_error: toTriggerError(lastError, lastErrorAt),
   }));
+}
+
+/** Le dernier échec du déclencheur de ce workflow (voir TriggerError). */
+export async function findTriggerError(executor: Executor, workflowId: string): Promise<TriggerError> {
+  const [state] = await executor
+    .select({ lastError: triggerStates.lastError, lastErrorAt: triggerStates.lastErrorAt })
+    .from(triggerStates)
+    .innerJoin(workflowNodes, eq(workflowNodes.id, triggerStates.nodeId))
+    .where(and(eq(workflowNodes.workflowId, workflowId), eq(workflowNodes.kind, "trigger")));
+  return state ? toTriggerError(state.lastError, state.lastErrorAt) : null;
 }
 
 /** Le workflow de cet utilisateur, ou null s'il n'existe pas ou appartient à un autre. */

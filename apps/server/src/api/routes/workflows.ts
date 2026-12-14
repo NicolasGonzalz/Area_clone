@@ -12,8 +12,8 @@ import { findWebhookAction, saveSubscription } from "../../triggers/webhooks.js"
 import { JobError } from "../../worker/errors.js";
 import { missingConnections } from "../../workflows/connections.js";
 import {
-  activateWorkflow, createWorkflow, deactivateWorkflow, deleteWorkflow, findWorkflow, listWorkflows, replaceWorkflow,
-  type Workflow,
+  activateWorkflow, createWorkflow, deactivateWorkflow, deleteWorkflow, findTriggerError, findWorkflow, listWorkflows,
+  replaceWorkflow, type TriggerError, type Workflow,
 } from "../../workflows/store.js";
 import type { WorkflowInput } from "../../workflows/types.js";
 import { validateWorkflow } from "../../workflows/validate.js";
@@ -48,10 +48,13 @@ async function lockEditableWorkflow(executor: Executor, userId: string, workflow
   return workflow;
 }
 
-/** La forme `WorkflowSummary` du contrat, renvoyée par l'activation et la désactivation. */
-function summaryOf(workflow: Workflow, enabled: boolean) {
+/**
+ * La forme `WorkflowSummary` du contrat, renvoyée par l'activation et la désactivation. Un workflow qu'on vient
+ * d'activer ou de désactiver n'a pas d'échec de déclencheur ; un workflow déjà activé garde le sien.
+ */
+function summaryOf(workflow: Workflow, enabled: boolean, triggerError: TriggerError = null) {
   const { id, name, created_at, trigger } = workflow;
-  return { id, name, enabled, created_at, trigger: { service: trigger.service, type: trigger.type } };
+  return { id, name, enabled, created_at, trigger: { service: trigger.service, type: trigger.type }, trigger_error: triggerError };
 }
 
 /**
@@ -182,7 +185,9 @@ export function registerWorkflowRoutes(app: FastifyInstance, services: Service[]
       result = await db.transaction(async (tx) => {
         const workflow = await lockWorkflow(tx, userId, workflowId);
         // Activé entre-temps (double clic) : le webhook créé ici est en trop.
-        if (workflow.enabled) return { summary: summaryOf(workflow, true), usedSubscription: false };
+        if (workflow.enabled) {
+          return { summary: summaryOf(workflow, true, await findTriggerError(tx, workflowId)), usedSubscription: false };
+        }
 
         // Le catalogue a pu changer depuis l'enregistrement (service retiré, paramètre renommé).
         assertValid(workflow, services);
