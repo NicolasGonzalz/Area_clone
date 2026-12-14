@@ -128,8 +128,7 @@ http://localhost:8080.
 Le front suit le contrat `apps/server/openapi.yaml` (version 0.10.0) et utilise directement toutes les routes
 destinées au web : authentification (locale et Google, avec la limite d'essais), `/me` et la suppression du compte,
 catalogue, connexion des services, workflows (dont activer et désactiver) et historique des exécutions. Il n'y a
-plus de fausse API : MSW ne sert qu'au faux serveur des tests. Seul le renvoi du mail de confirmation
-(`POST /auth/resend-verification`, #126) n'est pas encore relié.
+plus de fausse API : MSW ne sert qu'au faux serveur des tests.
 
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
