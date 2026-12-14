@@ -134,6 +134,8 @@ plus de fausse API : MSW ne sert qu'au faux serveur des tests. Seul le renvoi du
 - Connexion par email et mot de passe (`POST /auth/login`) : le serveur pose un cookie `area_session`
   (HttpOnly), le front ne voit jamais le jeton. L'utilisateur connecté est lu avec `GET /me`.
 - Inscription avec acceptation des conditions (`accepted_terms`), confirmation de l'email sur `/verify-email`.
+  Si le lien a expiré ou si le mail est perdu, un bouton renvoie un nouveau lien (`POST /auth/resend-verification`)
+  depuis la connexion, la page du lien et la fin de l'inscription.
 - Connexion Google : `/auth/oidc/google/authorize?client=web`, puis retour sur `/auth/callback`, qui explique
   chaque erreur du serveur (`access_denied`, `email_taken`, `provider_unreachable`…).
 - Mes AREA (`/workflows`) : liste, activation (un refus du serveur, comme un service à connecter, est affiché

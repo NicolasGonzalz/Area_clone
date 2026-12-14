@@ -10,11 +10,14 @@ import { apiErrorMessage, fieldErrors } from '../../../shared/api/errorMessage'
 import { useRetryBlock } from '../../../shared/lib/useRetryBlock'
 import { paths } from '../../../app/paths'
 import { useLogin } from '../api/useLogin'
+import ResendVerification from './ResendVerification'
 import styles from './LoginForm.module.css'
+
+const isNotVerified = (error: Error | null) => error instanceof ApiError && error.code === 'email_not_verified'
 
 function loginErrorMessage(error: Error, t: TFunction) {
   if (error instanceof ApiError && error.status === 401) return t('auth.login.invalidCredentials')
-  if (error instanceof ApiError && error.code === 'email_not_verified') return t('auth.login.emailNotVerified')
+  if (isNotVerified(error)) return t('auth.login.emailNotVerified')
   return apiErrorMessage(error, t)
 }
 
@@ -38,17 +41,20 @@ export default function LoginForm() {
   }
 
   return (
-    <Form className={styles.form} onSubmit={onSubmit} validationErrors={fieldErrors(loginMutation.error, t)}>
-      {loginMutation.error && (
-        <p role="alert" className={styles.error}>
-          {loginErrorMessage(loginMutation.error, t)}
-        </p>
-      )}
-      <TextField label={t('auth.login.email')} name="email" type="email" autoComplete="email" isRequired />
-      <TextField label={t('auth.login.password')} name="password" type="password" autoComplete="current-password" isRequired />
-      <Button type="submit" isPending={loginMutation.isPending} isDisabled={isBlocked}>
-        {t('auth.login.submit')}
-      </Button>
-    </Form>
+    <>
+      <Form className={styles.form} onSubmit={onSubmit} validationErrors={fieldErrors(loginMutation.error, t)}>
+        {loginMutation.error && (
+          <p role="alert" className={styles.error}>
+            {loginErrorMessage(loginMutation.error, t)}
+          </p>
+        )}
+        <TextField label={t('auth.login.email')} name="email" type="email" autoComplete="email" isRequired />
+        <TextField label={t('auth.login.password')} name="password" type="password" autoComplete="current-password" isRequired />
+        <Button type="submit" isPending={loginMutation.isPending} isDisabled={isBlocked}>
+          {t('auth.login.submit')}
+        </Button>
+      </Form>
+      {isNotVerified(loginMutation.error) && loginMutation.variables && <ResendVerification email={loginMutation.variables.email} />}
+    </>
   )
 }

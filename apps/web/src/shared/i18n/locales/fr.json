@@ -19,7 +19,7 @@
       "register": "Créer un compte",
       "invalidCredentials": "Identifiants incorrects.",
       "email": "Adresse email",
-      "emailNotVerified": "Ton adresse email n'est pas encore confirmée. Ouvre le lien reçu par mail, puis reconnecte-toi."
+      "emailNotVerified": "Ton adresse email n'est pas encore confirmée. Ouvre le lien reçu par mail, ou demande un nouveau lien ci-dessous."
     },
     "preview": {
       "action": "Action",
@@ -51,6 +51,11 @@
       "success": "Ton adresse email est confirmée. Tu peux maintenant te connecter.",
       "invalidLink": "Ce lien de confirmation n'est pas valide ou a expiré.",
       "missingToken": "Ce lien de confirmation est incomplet. Ouvre le lien complet reçu par mail."
+    },
+    "resend": {
+      "email": "Adresse email du compte",
+      "submit": "Renvoyer le mail de confirmation",
+      "sent": "Si un compte non confirmé existe pour {{email}}, un nouveau lien vient de partir. Les anciens liens ne marchent plus. Pense à regarder tes spams."
     },
     "callback": {
       "pageTitle": "Connexion - AREA",
