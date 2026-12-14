@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -1185,7 +1185,7 @@ components:
 
     WorkflowSummary:
       type: object
-      required: [id, name, enabled, created_at, trigger]
+      required: [id, name, enabled, created_at, trigger, trigger_error]
       properties:
         id:
           type: string
@@ -1205,6 +1205,25 @@ components:
               type: string
             type:
               type: string
+        trigger_error:
+          type: object
+          nullable: true
+          description: |
+            Dernier échec du déclencheur d'un workflow activé, ou `null`. Le worker interroge le service
+            (polling) ; si l'appel échoue, aucune exécution n'est créée et l'échec est gardé ici jusqu'au
+            prochain appel réussi. Exemples de `code` : `weather_not_configured` (clé OpenWeather absente du
+            serveur), `discord_channel_not_owned` (salon d'un autre serveur), `discord_not_connected`,
+            `service_timeout`. Toujours `null` pour un workflow désactivé, et juste après l'activation.
+            Les échecs d'une exécution (une réaction qui échoue) sont dans l'historique, pas ici.
+          required: [code, at]
+          properties:
+            code:
+              type: string
+              description: Code stable, à traduire par le client (jamais de texte à afficher).
+            at:
+              type: string
+              format: date-time
+              description: Date du dernier échec.
 
     Workflow:
       type: object
