@@ -651,6 +651,23 @@ export interface components {
                 service: string;
                 type: string;
             };
+            /**
+             * @description Dernier échec du déclencheur d'un workflow activé, ou `null`. Le worker interroge le service
+             *     (polling) ; si l'appel échoue, aucune exécution n'est créée et l'échec est gardé ici jusqu'au
+             *     prochain appel réussi. Exemples de `code` : `weather_not_configured` (clé OpenWeather absente du
+             *     serveur), `discord_channel_not_owned` (salon d'un autre serveur), `discord_not_connected`,
+             *     `service_timeout`. Toujours `null` pour un workflow désactivé, et juste après l'activation.
+             *     Les échecs d'une exécution (une réaction qui échoue) sont dans l'historique, pas ici.
+             */
+            trigger_error: {
+                /** @description Code stable, à traduire par le client (jamais de texte à afficher). */
+                code: string;
+                /**
+                 * Format: date-time
+                 * @description Date du dernier échec.
+                 */
+                at: string;
+            } | null;
         };
         Workflow: {
             /** Format: uuid */
