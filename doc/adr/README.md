@@ -14,7 +14,7 @@ section 3.
 | [0001](0001-workflow-jsonb-et-runs-file.md) | Un workflow en un seul JSONB, `runs` = file et historique | 30/11/2026 | Remplacée par 0002 |
 | [0002](0002-moteur-noeuds-et-file-jobs.md) | **Moteur** : nœuds à clé stable, dédup unique, file `jobs` séparée de l'historique | 01/12/2026 | Acceptée |
 | [0003](0003-webhooks-recus-par-api.md) | Webhooks reçus par l'api, enregistrés par la fonction partagée du worker | 02/12/2026 | Acceptée |
-| [0004](0004-services-calendar-et-discord-bot.md) | Google Calendar remplace Timer, Discord passe par un bot | 01/12/2026 | Acceptée |
+| [0004](0004-services-calendar-et-discord-bot.md) | Google Calendar remplace Timer, Discord passe par un bot | 01/12/2026 | Acceptée, révisée le 12/12 (Calendar au Final) |
 | [0005](0005-deux-processus-une-image.md) | Deux processus, une image, migrations dans un service à part | 02/12/2026 | Acceptée |
 | [0006](0006-tests-sur-base-test-dediee.md) | Tests sur un vrai PostgreSQL, base `_test` dédiée | 02/12/2026 | Acceptée |
 | [0007](0007-sessions-opaques.md) | Sessions opaques hachées plutôt que JWT | 02/12/2026 | Acceptée |

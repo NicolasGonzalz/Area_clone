@@ -1,7 +1,7 @@
 # ADR-0012 : Chiffrement des jetons OAuth au repos (AES-256-GCM, clés versionnées)
 
 - **Date** : 12/12/2026
-- **Statut** : Acceptée, module implémenté (#95). Branché sur `service_connections` avec #25.
+- **Statut** : Acceptée, implémentée : module (#95), branché sur `service_connections` et `webhook_subscriptions` (#25, #157).
 - **Décidé par** : Marin
 
 ## Pourquoi un ADR
@@ -30,7 +30,8 @@ base (dump, sauvegarde, accès en lecture) ne doit pas suffire à s'en servir. C
 1. Générer la nouvelle clé : `openssl rand -base64 32`.
 2. Dans `.env` : `TOKEN_ENCRYPTION_KEY=k2:<nouvelle>` et `TOKEN_ENCRYPTION_OLD_KEYS=k1:<ancienne>`. Redémarrer l'api
    et le worker : les nouveaux jetons sont chiffrés avec `k2`, les anciens restent lisibles.
-3. Rechiffrer les anciennes valeurs (`isStale()` les repère). Le script arrive avec #25, quand la table est utilisée.
+3. Rechiffrer les anciennes valeurs (`isStale()` les repère). Pas encore de script : à faire à la main, ou demander aux
+   utilisateurs de reconnecter leurs services.
 4. Quand plus aucune valeur n'est en `k1` : retirer `TOKEN_ENCRYPTION_OLD_KEYS`.
 
 Clé compromise : même procédure, en faisant l'étape 3 tout de suite. Clé perdue : les jetons sont perdus, les
@@ -47,4 +48,6 @@ utilisateurs reconnectent leurs services (accepté : aucune donnée de l'utilisa
 l'iv, le tag ou le texte refusé, rotation, clés invalides).
 Contrôles négatifs faits : avec un IV fixe, le test « IV neuf » échoue ; sans l'encodage strict, les deux tests
 « mal formé » échouent.
-Reste pour #95, avec #25 : le dump avant / après de `service_connections`, et aucun jeton dans les logs d'un run.
+Chiffrement branché : `src/connections/oauth.ts` (écriture au callback), `src/engine/credentials.ts` (lecture par le
+worker), `src/triggers/webhooks.ts` (secret des webhooks).
+Reste pour #95 : le dump de `service_connections` après une vraie connexion, et aucun jeton dans les logs d'un run.

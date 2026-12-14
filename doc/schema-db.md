@@ -56,7 +56,7 @@ les `key`, donc les références ne pointent jamais vers le mauvais nœud.
 | Comptes par service | **Un seul** par utilisateur : `UNIQUE (user_id, service)`. | Pas d'ambiguïté sur le compte à utiliser, moins de cas d'erreur. Limite assumée : impossible de lier deux comptes GitHub. |
 | Modifier un workflow | Tout est modifiable **sauf le service ou le type du déclencheur** : pour ça, on crée un nouveau workflow. Les nœuds sont mis à jour par `key`, pas supprimés puis recréés. | Le curseur et les événements appartiennent au déclencheur. Le trigger n'étant jamais supprimé, ses jobs et runs restent. |
 | Historique | `run_steps.node_id` en `ON DELETE SET NULL`, avec une copie de `node_key`, `service` et `type`. | Supprimer une réaction ne fait pas perdre l'historique de ses exécutions. |
-| Connexion révoquée | Refresh refusé → `service_connections.status = 'revoked'` et désactivation des workflows qui l'utilisent, dans la même transaction. | Un workflow ne doit pas échouer à chaque poll pendant des jours. |
+| Connexion révoquée | *Prévu, pas encore codé (#26).* Refresh refusé → `service_connections.status = 'revoked'` et désactivation des workflows qui l'utilisent, dans la même transaction. | Un workflow ne doit pas échouer à chaque poll pendant des jours. |
 | Secrets | `access_token`, `refresh_token` et `webhook_subscriptions.secret` sont chiffrés (AES-256-GCM, clé en variable d'environnement). `extra` ne contient que des données non secrètes (ex. `guild_id` Discord). Les clés globales (bot Discord, OpenWeather) sont en variables d'environnement, jamais en base. | Ce qu'un dump de la base révèle est limité (SEC-CRYPTO). |
 | Services | 6 services : GitHub, Gmail, Google Calendar, Spotify, Discord (OAuth2) et Météo (clé API). Chacun a au moins une Action et une REAction. A = 8, R = 6 (cible du Final ; au 14/12 : GitHub, Discord et Météo, A = 5, R = 3). | Le sujet exige S ≥ 5 dont au moins la moitié en OAuth2, une Action et une REAction par service, et A + R ≥ 10. |
 | Identité | L'email sert de nom d'utilisateur. `oidc_provider` + `oidc_sub`, `email_verified_at`, tables `email_verifications` et `sessions`. | Le sujet demande une authentification locale (nom d'utilisateur et mot de passe) et OIDC. Un `sub` n'est unique que chez son fournisseur. |
@@ -272,7 +272,7 @@ CREATE TABLE run_steps (
 
 ## 5. Flux
 
-### Polling (Gmail, Google Calendar, Spotify, Discord, Météo)
+### Polling (Discord, Météo ; Gmail, Google Calendar et Spotify au Final)
 
 Code : `src/worker/polling.ts`.
 
@@ -381,6 +381,9 @@ Calendar et Spotify.
 
 **À vérifier dans la documentation officielle de chaque API au moment de coder l'intégration.** Ces points viennent
 de la connaissance des API, pas d'un test.
+
+**Implémentés au 13/12 : GitHub, Discord, Météo** (`src/services/registry.ts`). Les lignes Gmail, Google Calendar et
+Spotify décrivent la conception prévue pour le Final, pas du code existant.
 
 | Service | Auth | Actions | REActions | Dédup (`external_id`) et `config` |
 |---|---|---|---|---|

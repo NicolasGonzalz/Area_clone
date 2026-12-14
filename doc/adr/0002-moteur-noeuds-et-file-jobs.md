@@ -24,7 +24,7 @@ réactions en chaîne (ex. GitHub → Gmail → Discord), une condition optionne
 | pg-boss | Une bibliothèque de file au-dessus de Postgres | Utile seulement si ENG-ASYNC est choisie ; `SKIP LOCKED` suffit aujourd'hui |
 
 ## Décision
-- **`workflow_nodes`** : une ligne par étape, avec une `key` stable (`trigger`, `node_2`…) et une `position` pour l'ordre. Les références s'écrivent `{{ key.champ }}`. Des index uniques partiels garantissent un seul déclencheur et au plus une condition par workflow.
+- **`workflow_nodes`** : une ligne par étape, avec une `key` stable (`trigger`, `node_2`…) et une `position` pour l'ordre. Les références s'écrivent `{{ key.champ }}`. Un seul déclencheur par workflow : `CHECK ((kind = 'trigger') = (key = 'trigger'))` avec `UNIQUE (workflow_id, key)`. Au plus une condition : l'index unique partiel `one_condition_per_workflow`.
 - **Une seule règle de dédup pour le polling et les webhooks** : `trigger_events` avec `UNIQUE (node_id, external_id)`, et `INSERT … ON CONFLICT DO NOTHING RETURNING`. Le job n'est créé que si une ligne revient, dans la même transaction. Le curseur ne sert qu'à limiter ce qu'on récupère.
 - **`jobs`** = la file (`FOR UPDATE SKIP LOCKED`, `locked_at`, `attempts`). **`runs` + `run_steps`** = l'historique.
 - **Job interrompu** : `running` depuis plus de 10 min → `failed` (`interrupted`). Ça marche avec plusieurs workers, sans tuer le job d'un worker vivant.

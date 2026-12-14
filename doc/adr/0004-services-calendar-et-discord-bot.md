@@ -29,6 +29,8 @@ Vérification faite : Discord n'avait pas d'Action, Timer et Météo pas de REAc
 
 Révision du 08/12/2026 : l'action Météo prévue (`weather_condition`) est découpée en `rain_tomorrow` et `temp_above`, donc A = 8, R = 6. Voir [schema-db.md](../schema-db.md), section 7.
 
+Révision du 12/12/2026 : services du MVP = Météo, Discord, GitHub (au lieu de GitHub, Gmail, Discord). Gmail demande une validation Google longue (portées sensibles) ; la Météo suffit à montrer une condition ; GitHub apporte les webhooks. Implémenté au 13/12 : S = 3 dont 2 en OAuth2 (Discord, GitHub), A = 5, R = 3. Gmail, Google Calendar et Spotify restent prévus pour le Final, avec la décision ci-dessus. Voir [planning.md](../planning.md).
+
 ## Conséquences acceptées
 - Calendar est une connexion distincte de Gmail (`service = 'google_calendar'`), conforme à la règle « un compte par service ».
 - Le jeton du bot Discord est global (variable d'environnement), jamais en base.
