@@ -19,6 +19,10 @@ const sampleInput = {
 }
 let sampleWorkflow = ''
 const button = (page, name) => page.getByRole('button', { name }).first()
+const pressKey = async (page, name) => {
+  await button(page, name).focus()
+  await page.keyboard.press('Enter')
+}
 
 const publicScreens = [
   { id: 'connexion', path: '/login' },
@@ -58,8 +62,8 @@ const privateScreens = [
     await button(page, /^(Enregistrer|Save)$/).click()
   } },
   { id: 'builder, déclencheur', path: () => sampleWorkflow },
-  { id: 'builder, réaction', path: () => sampleWorkflow, act: async (page) => button(page, /node_2/).click() },
-  { id: 'builder, condition', path: () => sampleWorkflow, act: async (page) => button(page, /Condition · node_1/).click() },
+  { id: 'builder, réaction', path: () => sampleWorkflow, act: async (page) => pressKey(page, /node_2/) },
+  { id: 'builder, condition', path: () => sampleWorkflow, act: async (page) => pressKey(page, /Condition · node_1/) },
   { id: 'builder, suppression', path: () => sampleWorkflow, act: async (page) => {
     await button(page, /Supprimer l'AREA|Delete AREA/).click()
     await page.getByRole('alertdialog').waitFor()
