@@ -19,6 +19,7 @@ import { registerCatalogRoutes } from "./routes/catalog.js";
 import { registerAuthRoutes, registerSessionRoutes } from "./routes/auth.js";
 import { registerWorkflowRoutes } from "./routes/workflows.js";
 import { registerRunRoutes } from "./routes/runs.js";
+import { registerDeadLetterRoutes } from "./routes/dead-letters.js";
 import { registerConnectionCallbackRoute, registerConnectionRoutes } from "./routes/connections.js";
 import { registerOidcRoutes } from "./routes/oidc.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
@@ -66,6 +67,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
       tokenCipher: config.tokenCipher,
     });
     registerRunRoutes(authenticated);
+    registerDeadLetterRoutes(authenticated);
     registerConnectionRoutes(authenticated, config);
   });
   return app;
