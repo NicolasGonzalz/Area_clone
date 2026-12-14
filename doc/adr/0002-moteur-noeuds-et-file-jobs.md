@@ -1,7 +1,7 @@
 # ADR-0002 : Moteur de workflows : nœuds à clé stable, file `jobs` séparée de l'historique
 
 - **Date** : 01/12/2026
-- **Statut** : Acceptée, implémentée (schéma, file, dédup ; l'exécution des nœuds est en cours)
+- **Statut** : Acceptée, implémentée : schéma, file, dédup, moteur d'exécution, polling et historique (12/12/2026)
 - **Décidé par** : Marin (schéma), Daniel (worker)
 - **Remplace** : [ADR-0001](0001-workflow-jsonb-et-runs-file.md)
 
