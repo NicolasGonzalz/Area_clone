@@ -499,6 +499,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jobs en échec définitif (dead letter)
+         * @description ENG-RETRY. Un job dont une étape échoue pour une raison passagère (délai dépassé, service injoignable, limite
+         *     de débit, worker interrompu) est réessayé automatiquement selon la politique du serveur (par défaut 4
+         *     tentatives, puis 30 s, 1 min, 2 min d'attente). Au-delà, ou pour une erreur qui ne se corrige pas seule, il
+         *     reste ici avec son dernier code d'erreur, son nombre de tentatives et son run. Du plus récent au plus ancien,
+         *     100 au plus. Les jobs annulés par une désactivation n'y sont pas.
+         */
+        get: operations["listDeadLetters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dead-letters/{jobId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rejouer un job de la dead letter
+         * @description À faire une fois la cause corrigée. Le job repart tout de suite, avec ses tentatives remises à zéro, et
+         *     reprend SON run : les étapes déjà réussies ne sont pas réexécutées, leurs effets n'ont donc pas lieu une
+         *     seconde fois. Le workflow doit être activé (sinon 422 `workflow_disabled`).
+         */
+        post: operations["replayDeadLetter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/github/{nodeId}": {
         parameters: {
             query?: never;
@@ -732,6 +778,38 @@ export interface components {
             input: Record<string, unknown> | null;
             output: Record<string, unknown> | null;
             error: string | null;
+        };
+        DeadLetter: {
+            /** Format: uuid */
+            job_id: string;
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            /** @description Dernier code d'erreur (ex. `discord_unreachable`, `weather_not_configured`), à traduire par le client. */
+            error: string;
+            /** @description Nombre de tentatives faites. */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description Détection de l'occurrence (création du job).
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Fin du dernier essai ; null si le job a échoué avant de créer un run.
+             */
+            failed_at: string | null;
+            /** Format: uuid */
+            run_id: string | null;
+        };
+        DeadLetterReplay: {
+            /** Format: uuid */
+            job_id: string;
+            /**
+             * Format: uuid
+             * @description Le run repris, ou null si le job n'en avait pas.
+             */
+            run_id: string | null;
         };
         RunDetail: {
             /** Format: uuid */
@@ -1530,6 +1608,54 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listDeadLetters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jobs en dead letter. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLetter"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    replayDeadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remis dans la file. Suivre le run dans l'historique (`GET /runs/{run_id}`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLetterReplay"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     receiveGithubWebhook: {

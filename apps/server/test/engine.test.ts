@@ -358,7 +358,8 @@ describe("robustesse (relecture)", () => {
 
     expect(seen).toHaveLength(1); // node_2 n'a jamais été appelé
     expect(job).toMatchObject({ status: "failed", error: "interrupted" });
-    expect(steps.map((s) => s.nodeKey)).toEqual(["node_1"]);
+    // Le job n'est plus à ce worker : il n'écrit plus rien, pas même l'étape en cours (ENG-RETRY, ADR-0014).
+    expect(steps).toEqual([]);
   });
 
   it("garde l'étape d'un nœud supprimé pendant le run, sans lien vers lui", async () => {

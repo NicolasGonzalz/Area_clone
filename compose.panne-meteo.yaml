@@ -1,0 +1,11 @@
+# Démo ENG-RETRY (doc/eng-retry.md) : une panne d'OpenWeather provoquée à la demande, pour le worker seulement.
+# Discord, la base et le reste continuent de marcher ; les délais de retry sont courts pour la démo.
+#
+#   Provoquer : docker compose -f compose.yaml -f compose.panne-meteo.yaml up -d worker
+#   Réparer   : docker compose up -d worker
+services:
+  worker:
+    extra_hosts:
+      - "api.openweathermap.org:127.0.0.1" # aucune réponse sur cette adresse : weather_unreachable, une erreur passagère
+    environment:
+      RETRY_BASE_DELAY_MS: "5000"

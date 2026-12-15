@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Contrat entre le serveur AREA, le client web et le client mobile.
     Écrit avant le code : le serveur valide les requêtes contre ce fichier,
@@ -743,6 +743,63 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /dead-letters:
+    get:
+      tags: [runs]
+      operationId: listDeadLetters
+      summary: Jobs en échec définitif (dead letter)
+      description: |
+        ENG-RETRY. Un job dont une étape échoue pour une raison passagère (délai dépassé, service injoignable, limite
+        de débit, worker interrompu) est réessayé automatiquement selon la politique du serveur (par défaut 4
+        tentatives, puis 30 s, 1 min, 2 min d'attente). Au-delà, ou pour une erreur qui ne se corrige pas seule, il
+        reste ici avec son dernier code d'erreur, son nombre de tentatives et son run. Du plus récent au plus ancien,
+        100 au plus. Les jobs annulés par une désactivation n'y sont pas.
+      responses:
+        "200":
+          description: Jobs en dead letter.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeadLetter"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /dead-letters/{jobId}/replay:
+    post:
+      tags: [runs]
+      operationId: replayDeadLetter
+      summary: Rejouer un job de la dead letter
+      description: |
+        À faire une fois la cause corrigée. Le job repart tout de suite, avec ses tentatives remises à zéro, et
+        reprend SON run : les étapes déjà réussies ne sont pas réexécutées, leurs effets n'ont donc pas lieu une
+        seconde fois. Le workflow doit être activé (sinon 422 `workflow_disabled`).
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "202":
+          description: Remis dans la file. Suivre le run dans l'historique (`GET /runs/{run_id}`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeadLetterReplay"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+
   /webhooks/github/{nodeId}:
     post:
       tags: [webhooks]
@@ -1336,6 +1393,51 @@ components:
         error:
           type: string
           nullable: true
+
+    DeadLetter:
+      type: object
+      required: [job_id, workflow_id, workflow_name, error, attempts, created_at, failed_at, run_id]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        workflow_id:
+          type: string
+          format: uuid
+        workflow_name:
+          type: string
+        error:
+          type: string
+          description: Dernier code d'erreur (ex. `discord_unreachable`, `weather_not_configured`), à traduire par le client.
+        attempts:
+          type: integer
+          description: Nombre de tentatives faites.
+        created_at:
+          type: string
+          format: date-time
+          description: Détection de l'occurrence (création du job).
+        failed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fin du dernier essai ; null si le job a échoué avant de créer un run.
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+
+    DeadLetterReplay:
+      type: object
+      required: [job_id, run_id]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Le run repris, ou null si le job n'en avait pas.
 
     RunDetail:
       type: object

@@ -8,7 +8,7 @@ import { db, pool } from "../src/db/client.js";
 import { jobs, runs, serviceConnections, triggerEvents } from "../src/db/schema.js";
 import { describeError, JobError } from "../src/worker/errors.js";
 import {
-  claimNextJob, failInterruptedJobs, finishJob, processNextJob, purgeOldEvents, runJobLanes, type JobHandler,
+  claimNextJob, extendLock, failInterruptedJobs, finishJob, processNextJob, purgeOldEvents, runJobLanes, type JobHandler,
 } from "../src/worker/jobs.js";
 import { every } from "../src/worker/periodic.js";
 import { seedWorkflow, type SeededWorkflow } from "./helpers/seed.js";
@@ -29,10 +29,11 @@ async function insertJobs(count: number, values: Partial<PgInsertValue<typeof jo
 }
 
 async function insertRunningJobWithRun() {
-  const [job] = await insertJobs(1, { status: "running", lockedAt: sql`now()`, attempts: 1 });
+  const claimId = randomUUID();
+  const [job] = await insertJobs(1, { status: "running", lockedAt: sql`now()`, attempts: 1, claimId });
   const [run] = await db.insert(runs).values({ workflowId: seed.workflowId, jobId: job!.id, status: "running" })
     .returning({ id: runs.id });
-  return { job: { id: job!.id, attempts: 1 }, runId: run!.id };
+  return { job: { id: job!.id, claimId }, runId: run!.id };
 }
 
 /** Attend qu'une condition sur la base devienne vraie (2 s maximum). */
@@ -256,15 +257,17 @@ describe("fin d'un job", () => {
     const [inserted] = await insertJobs(1, { status: "failed", error: "interrupted", attempts: 1 });
     let called = false;
 
-    expect(await finishJob({ id: inserted!.id, attempts: 1 }, { status: "done" }, async () => { called = true; })).toBe(false);
+    expect(await finishJob({ id: inserted!.id, claimId: randomUUID() }, { status: "done" }, async () => { called = true; })).toBe(false);
     expect(called).toBe(false);
     expect(await jobById(inserted!.id)).toMatchObject({ status: "failed", error: "interrupted" });
   });
 
-  it("ne réécrit pas un job repris depuis par une autre tentative", async () => {
-    const [inserted] = await insertJobs(1, { status: "running", lockedAt: sql`now()`, attempts: 2 });
+  it("ne réécrit pas un job repris depuis par une autre prise, même avec le même numéro de tentative (rejeu)", async () => {
+    // Prise actuelle : tentative 1 après un rejeu depuis la dead letter. L'ancienne prise avait aussi la tentative 1.
+    const [inserted] = await insertJobs(1, { status: "running", lockedAt: sql`now()`, attempts: 1, claimId: randomUUID() });
 
-    expect(await finishJob({ id: inserted!.id, attempts: 1 }, { status: "done" })).toBe(false);
+    expect(await finishJob({ id: inserted!.id, claimId: randomUUID() }, { status: "done" })).toBe(false);
+    expect(await extendLock({ id: inserted!.id, claimId: randomUUID() })).toBe(false);
     expect((await jobById(inserted!.id)).status).toBe("running");
   });
 });

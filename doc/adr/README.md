@@ -24,6 +24,7 @@ section 3.
 | [0011](0011-comptes-locaux.md) | Comptes locaux : email identifiant, confirmation par mail, preuve des CGU | 07/12/2026 | Acceptée |
 | [0012](0012-chiffrement-des-jetons.md) | Jetons OAuth chiffrés au repos (AES-256-GCM, clés versionnées) | 12/12/2026 | Acceptée |
 | [0013](0013-client-mobile-flutter.md) | Client mobile en Flutter au lieu de Kotlin, login Google par navigateur et `area://` | 09/12/2026 | Acceptée |
+| [0014](0014-retry-reprise-et-idempotence.md) | **ENG-RETRY** : retry dans la file Postgres, reprise du run, clé d'idempotence, dead letter | 14/12/2026 | Acceptée |
 
 ## Écrire un nouvel ADR
 Copier la structure d'un ADR existant : date, statut, décidé par, « Pourquoi un ADR », contexte, options (avec « à

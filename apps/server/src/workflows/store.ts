@@ -3,7 +3,7 @@
 // Toutes les fonctions filtrent par utilisateur : le workflow d'un autre est introuvable, comme s'il n'existait pas.
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Executor } from "../db/executor.js";
-import { jobs, triggerStates, workflowNodes, workflows } from "../db/schema.js";
+import { jobs, runs, triggerStates, workflowNodes, workflows } from "../db/schema.js";
 import { removeSubscriptions, type RemovedSubscription } from "../triggers/webhooks.js";
 import type { ConditionInput, ConditionOperator, NodeConfig, ReactionInput, WorkflowInput } from "./types.js";
 
@@ -188,8 +188,14 @@ export async function deactivateWorkflow(executor: Executor, workflowId: string)
   const nodeIds = executor.select({ id: workflowNodes.id }).from(workflowNodes).where(eq(workflowNodes.workflowId, workflowId));
   await executor.delete(triggerStates).where(inArray(triggerStates.nodeId, nodeIds));
   const removed = await removeSubscriptions(executor, workflowId);
-  await executor.update(jobs).set({ status: "failed", error: "workflow_disabled" })
-    .where(and(eq(jobs.workflowId, workflowId), eq(jobs.status, "pending")));
+  const cancelled = await executor.update(jobs).set({ status: "failed", error: "workflow_disabled" })
+    .where(and(eq(jobs.workflowId, workflowId), eq(jobs.status, "pending")))
+    .returning({ id: jobs.id });
+  // Un job qui attendait un nouvel essai (ENG-RETRY) avait gardé son run ouvert : il est clos avec lui.
+  if (cancelled.length > 0) {
+    await executor.update(runs).set({ status: "failed", finishedAt: sql`now()` })
+      .where(and(inArray(runs.jobId, cancelled.map((job) => job.id)), eq(runs.status, "running")));
+  }
   await executor.update(workflows).set({ enabled: false }).where(eq(workflows.id, workflowId));
   return removed;
 }

@@ -176,6 +176,9 @@ export const jobs = pgTable("jobs", {
   runAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   lockedAt: timestamp({ withTimezone: true }),
   attempts: integer().notNull().default(0),
+  // Identifiant de la prise en cours, tiré à chaque prise : seul le worker qui le détient peut renouveler le bail,
+  // écrire une étape et clore le job. Un worker en retard (bail perdu, job rejoué) ne touche plus à rien.
+  claimId: uuid(),
   error: text(),                                 // code de l'échec (`interrupted`, `database_error`…), jamais un message brut ; NULL sinon
   createdAt: createdAt(),
 }, (t) => [

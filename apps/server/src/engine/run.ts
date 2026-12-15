@@ -5,16 +5,22 @@
 // La condition choisit une branche ; seuls les nœuds de cette branche sont exécutés ensuite. Le run s'arrête à
 // la première étape en échec. Chaque nœud exécuté écrit une ligne `run_steps`, dans l'ordre d'exécution.
 // Le run est clos dans la même transaction que le job (closeInTransaction, voir src/worker/jobs.ts).
-import { asc, eq, sql } from "drizzle-orm";
+//
+// Reprise (ENG-RETRY, doc/eng-retry.md) : un job réessayé (échec passager, worker tué) ou rejoué depuis la dead letter
+// reprend SON run, resté ouvert. Les étapes déjà réussies ne sont pas réexécutées : leurs sorties enregistrées sont
+// réutilisées. Une réaction qui a eu son effet ne l'a donc pas une seconde fois. Il reste une fenêtre : le service a
+// agi, mais le worker meurt avant d'enregistrer l'étape. Pour elle, chaque appel reçoit une clé d'idempotence stable
+// (`idempotencyKey`, la même à chaque tentative), que le service transmet au tiers quand il le peut (nonce Discord).
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import type { Transaction } from "../db/executor.js";
-import { runs, runSteps, workflowNodes, workflows } from "../db/schema.js";
+import { jobs, runs, runSteps, workflowNodes, workflows } from "../db/schema.js";
 import { callService } from "../services/call.js";
 import type { NodeOutput, Reaction, Service } from "../services/types.js";
 import { noUserCredentials, type CredentialsLookup } from "./credentials.js";
 import { storable } from "../shared/text.js";
 import { JobError, toStoredError } from "../worker/errors.js";
-import { extendLock, type ClaimedJob, type JobHandler, type JobResult } from "../worker/jobs.js";
+import { extendLock, sameClaim, type ClaimedJob, type JobHandler, type JobResult } from "../worker/jobs.js";
 import { evaluateCondition } from "./condition.js";
 import { resolveConfig, type RunValues } from "../workflows/references.js";
 
@@ -89,15 +95,55 @@ export function createJobHandler(options: EngineOptions): JobHandler {
       .where(eq(workflowNodes.workflowId, job.workflowId))
       .orderBy(asc(workflowNodes.position));
 
-    const [run] = await db.insert(runs)
+    // Une tentative précédente de ce job a laissé son run ouvert : on le reprend, sinon on en crée un.
+    const [previous] = await db.select({ id: runs.id }).from(runs)
+      .where(and(eq(runs.jobId, job.id), eq(runs.status, "running")))
+      .orderBy(desc(runs.startedAt))
+      .limit(1);
+    const runId = previous?.id ?? (await db.insert(runs)
       .values({ workflowId: job.workflowId, jobId: job.id, status: "running" })
-      .returning({ id: runs.id });
-    const runId = run!.id;
+      .returning({ id: runs.id }))[0]!.id;
 
+    // Étapes déjà réussies de ce run (clé du nœud -> service, type, sortie) : elles ne sont pas réexécutées.
+    const doneSteps = new Map<string, { service: string | null; type: string | null; output: unknown }>();
     let position = 0;
+    if (previous) {
+      const steps = await db.select({
+        nodeKey: runSteps.nodeKey, status: runSteps.status, service: runSteps.service, type: runSteps.type,
+        output: runSteps.output, position: runSteps.position,
+      }).from(runSteps).where(eq(runSteps.runId, runId)).orderBy(asc(runSteps.position));
+      for (const step of steps) if (step.status === "success") doneSteps.set(step.nodeKey, step);
+      position = steps.at(-1)?.position ?? 0; // les étapes de cette tentative s'ajoutent à la suite
+    }
+    /**
+     * La sortie enregistrée de ce nœud, s'il a déjà réussi dans ce run ET qu'il est toujours le même nœud (même
+     * service, même type ; une condition a une branche valide). Un workflow modifié avant un rejeu (une condition
+     * devenue réaction sous la même clé…) fait réexécuter le nœud au lieu de réutiliser une sortie qui ne lui va plus.
+     */
+    const reusableOutput = (node: (typeof nodes)[number]): unknown => {
+      const done = doneSteps.get(node.key);
+      if (!done || done.service !== node.service || done.type !== node.type) return undefined;
+      if (node.kind !== "condition") return done.output ?? undefined;
+      const branch = (done.output as { branch?: unknown } | null)?.branch;
+      return branch === "then" || branch === "else" ? done.output : undefined;
+    };
+
+    /**
+     * Écrit l'étape, seulement si cette prise du job est toujours la bonne (ligne du job verrouillée le temps de
+     * l'écriture). Un worker qui a perdu le job (bail expiré, job repris ailleurs) n'écrit plus rien : sinon il
+     * écrirait dans un run qu'une autre tentative est en train de reprendre.
+     */
     async function record(step: Step) {
       position += 1;
-      await db.insert(runSteps).values({
+      await db.transaction(async (tx) => {
+        const [mine] = await tx.select({ id: jobs.id }).from(jobs).where(sameClaim(job)).for("update");
+        if (!mine) throw new JobError("interrupted");
+        await insertStep(tx, step);
+      });
+    }
+
+    async function insertStep(tx: Transaction, step: Step) {
+      await tx.insert(runSteps).values({
         runId,
         // Le nœud a pu être supprimé pendant le run (workflow désactivé puis modifié) : l'étape est gardée,
         // sans lien vers lui, plutôt que perdue sur la clé étrangère.
@@ -127,6 +173,13 @@ export function createJobHandler(options: EngineOptions): JobHandler {
       if (node.kind === "trigger") continue;
       // Une réaction de branche ne s'exécute que si la condition a choisi sa branche.
       if (node.kind === "reaction" && node.branch !== null && node.branch !== chosenBranch) continue;
+      // Déjà réussie lors d'une tentative précédente : sa sortie est réutilisée, le service n'est pas rappelé.
+      const reused = reusableOutput(node);
+      if (reused !== undefined) {
+        if (node.kind === "condition") chosenBranch = (reused as { branch: "then" | "else" }).branch;
+        else values.set(node.key, reused as NodeOutput);
+        continue;
+      }
       // Bail renouvelé avant chaque nœud. S'il ne l'est pas, le job a été marqué interrompu ou repris :
       // on s'arrête sans appeler d'autre service (finishJob ne touchera plus ni le job ni le run).
       if (!(await extendLock(job))) throw new JobError("interrupted");
@@ -154,7 +207,11 @@ export function createJobHandler(options: EngineOptions): JobHandler {
           const config = parsed.data;
           await authorize?.({ userId: workflow.userId, service: service.id, type: reaction.type, config });
           const credentials = await credentialsFor(workflow.userId, service);
-          const output = asNodeOutput(await callService((signal) => reaction.execute(config, { credentials, signal }), { timeoutMs }));
+          // Même clé à chaque tentative de ce nœud dans ce run : le tiers peut reconnaître un appel déjà fait.
+          const idempotencyKey = `${runId}:${node.key}`;
+          const output = asNodeOutput(await callService(
+            (signal) => reaction.execute(config, { credentials, signal, idempotencyKey }), { timeoutMs },
+          ));
           values.set(node.key, output);
           step = { ...base, input, status: "success", output };
         } catch (error) {

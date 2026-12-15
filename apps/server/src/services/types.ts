@@ -26,7 +26,16 @@ export type Occurrence = { externalId: string; output: NodeOutput };
  * `signal` est déclenché quand le délai de l'appel est dépassé (10 s, imposé par l'appelant via callService)
  * ou à l'arrêt du worker : le service doit le transmettre à ses requêtes HTTP (`fetch(url, { signal })`).
  */
-export type CallContext = { credentials: Credentials; signal: AbortSignal };
+export type CallContext = {
+  credentials: Credentials;
+  signal: AbortSignal;
+  /**
+   * Réactions seulement : identifiant stable de cet appel (run + nœud), le même à chaque nouvel essai. Un service
+   * qui a un effet le transmet au tiers quand celui-ci sait dédoublonner (ex. `nonce` Discord) : un essai repris
+   * après un worker tué n'a pas l'effet deux fois (ENG-RETRY).
+   */
+  idempotencyKey?: string;
+};
 
 /** En-têtes HTTP d'un webhook reçu, noms en minuscules (comme les donne Fastify). */
 export type WebhookHeaders = Record<string, string | undefined>;
