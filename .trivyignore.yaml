@@ -1,0 +1,14 @@
+# Accepted dependency findings (SEC-DEPS, doc/security/sec-deps.md).
+# Each entry says why the risk is accepted, what limits it, and when it must be looked at again: after
+# `expired_at`, the finding is reported again and blocks the CI if it is HIGH or CRITICAL.
+
+vulnerabilities:
+  - id: GHSA-67mh-4wv8-2f99
+    paths:
+      - apps/server/package-lock.json
+    expired_at: 2027-01-31
+    statement: >-
+      esbuild <= 0.24.2 (moderate): its development server lets any website read its responses. Pulled in only
+      by drizzle-kit, a development tool that generates migrations; it is not in the production image
+      (npm ci --omit=dev). We never start esbuild's development server. No fixed drizzle-kit exists yet: the
+      only fix npm offers is a downgrade to 0.18.1, older than our migrations. Review at each drizzle-kit release.
