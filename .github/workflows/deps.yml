@@ -1,0 +1,50 @@
+name: Dependencies
+
+# SEC-DEPS (doc/security/sec-deps.md): known vulnerabilities in the dependencies of the server, the web client
+# and the mobile client, read from their lock files. Runs on every contribution, and every morning so that a
+# vulnerability disclosed after a merge reaches us even when nobody pushes.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+env:
+  # Pinned by digest, not by tag: a tag can be moved to another image, a digest cannot. Version 0.77.0.
+  TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  # Lock files scanned. poc/ is exploratory code that is never built or shipped.
+  TRIVY_ARGS: >-
+    fs --scanners vuln --include-dev-deps --skip-dirs poc
+    --ignorefile .trivyignore.yaml --cache-dir /cache .
+
+jobs:
+  scan:
+    name: Dependencies (server, web, mobile)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Full report, every severity, accepted findings included and marked: kept 90 days on the run page.
+      # Runs as the runner's user: on a self-hosted runner, a report written as root could not be cleaned up by
+      # the next run. The vulnerability database is cached in ~/.cache/trivy between runs.
+      - name: Report
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src -v "$HOME/.cache/trivy:/cache" "$TRIVY_IMAGE" \
+            $TRIVY_ARGS --show-suppressed --format table --output trivy-report.txt
+          cat trivy-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-report
+          path: trivy-report.txt
+          retention-days: 90
+
+      # Threshold: a HIGH or CRITICAL finding that is not accepted in .trivyignore.yaml fails the contribution.
+      - name: Block HIGH and CRITICAL
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src -v "$HOME/.cache/trivy:/cache" "$TRIVY_IMAGE" \
+            $TRIVY_ARGS --skip-db-update --severity HIGH,CRITICAL --exit-code 1
